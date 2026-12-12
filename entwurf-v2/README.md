@@ -49,6 +49,7 @@ PINs werden als gesalzene PBKDF2-SHA-256-Prüfwerte gespeichert; Klartext-PINs w
 - Angular CLI/Build 21.2.33, CDK 21.2.14
 - PrimeNG **21.1.10 Community**, PrimeUIX Themes **2.0.3**
 - PrimeIcons 7, Chart.js 4.6.3
+- pdfmake 0.3.16 für den PDF-Export mit lokal eingebetteten Roboto-Schriften
 - Lokal gebündelte Inter Variable und Bricolage Grotesque
 - CSS Custom Properties, Grid und Flexbox
 
@@ -63,6 +64,8 @@ PrimeNG 22 wurde geprüft. Diese neuere Hauptversion verlangt einen Lizenzschlü
 - `src/app/domain.ts`: Typen, konsistente Beispieldaten, Berechnungen und Buchungsregeln
 - `src/app/mock.service.ts`: lokaler Mock-Service mit Browser-Speicherung und Rücksetzen
 - `src/app/date-range.ts`: inklusive Datumsgrenzen, Quartals-/Jahresvorgaben, Vergleichszeiträume und Diagrammabschnitte
+- `src/app/monthly-receipt.ts`, `monthly-receipt.component.ts` und `.html`: Monatsbeleg nach tatsächlichem Zahlungsdatum, Vorschau und Monatsauswahl
+- `src/app/receipt-pdf.ts`: lokaler PDF-Export mit eingebetteten Schriftarten, Original-Logo, wiederholten Tabellenköpfen und Seitenzahlen
 - `src/app/ui.ts`: gemeinsame Icons und deterministische Produktillustrationen
 - `src/theme.ts`: eigenes PrimeNG-Preset auf Basis Aura
 - `src/styles.css`: zentrale Design Tokens, Komponentenstile und responsive Layouts
@@ -108,9 +111,27 @@ Ergänzt um semantische Erfolgs-, Warn-, Fehler- und Informationsfarben und Farb
 - Die Diagramme beziehen sich auf die angewendete Auswahl. Kurze Zeiträume werden nach Tagen, längere nach Monaten beziehungsweise Jahresabschnitten dargestellt. Datumsgrenzen sind einschließlich des gewählten Endtags und beziehen sich auf die lokale Kalenderzeit des Browsers. Der Gesamtbetrag offener Mitgliedskonten bleibt ausdrücklich über alle Monate bestehen.
 - Kategorienfilter und CSV-Downloads inklusive Kontoaufstellung. Die gefilterten Exporte nennen ihren Zeitraum; Artikel-Exporte enthalten bei aktiviertem Vergleich auch die Vergleichsdaten und Werte.
 - Simulierter Online-Lesemodus mit Dashboard und Auswertungen
+- Verwaltungsbereich „Monatsbeleg“: Auswahl eines Kalendermonats, Summe tatsächlicher Barzahlungseingänge und Liste ausschließlich der in diesem Monat zahlenden Mitglieder/Gäste. Je Person werden Verzehr des ausgewählten Monats, erhaltener Betrag und Anzahl der Zahlungen gezeigt. Ein separater Verlauf enthält die einzelnen Zahlungseingänge.
+- Direkter PDF-Download des monatlichen Einnahmenbelegs. Die PDF-Bibliothek pdfmake 0.3.16 und ihre Roboto-Schriften sind lokal gebündelt und werden erst bei Bedarf geladen. Der Download benötigt keine externe Verbindung und funktioniert auch für Monate ohne Zahlungseingänge.
 - Lokaler Browser-Speicher über Neuladen hinweg; Rücksetzen unter Einstellungen
 
 ## Beispieldaten und Grenzen
+
+### Monatsbeleg für die Buchhaltung
+
+Unter **Verwaltung → Monatsbeleg** den Berichtsmonat auswählen und **PDF herunterladen** anklicken. Maßgeblich ist ausschließlich das Datum des tatsächlich erfassten Zahlungseingangs in der Zeitzone Europe/Berlin, vom ersten bis zum letzten Kalendertag einschließlich. Der Monat ist unabhängig vom allgemeinen Dashboard-Zeitraumfilter auswählbar.
+
+Die Einnahmensumme ist die Summe der erfassten Barzahlungen dieses Monats. Teilzahlungen und mehrere Zahlungen derselben Person werden addiert. Auch Zahlungen auf Verzehr aus Vormonaten zählen dazu. Personen ohne Zahlung im ausgewählten Monat erscheinen nicht in der Zahlendenliste. Gäste werden gleich behandelt. Wer zwar bezahlt hat, aber in diesem Monat keinen Verzehr hatte, erscheint mit 0,00 Euro Monatsverzehr und seinem tatsächlich gezahlten Betrag.
+
+Der Verzehr im Monat wird in einer eigenen Spalte ausgewiesen; dieser Wert ist nicht automatisch der bezahlte Betrag. Zusätzlich enthält der Beleg den gesamten gebuchten Monatsverzehr aller Personen als ausdrücklich getrennte Zusatzinformation, entsprechend der Dashboard-Auswertung ohne Kategorienfilter. Stornierte Verzehrbuchungen werden nicht als gültiger Verzehr gezählt. Die Monatsvorschau zeigt ergänzend auch die Verteilung nach Kategorien.
+
+Das PDF enthält Vereinslogo, Berichtsmonat, Zahlungszeitraum, Monatsreferenz `GASTRO-JJJJ-MM`, Erstellzeitpunkt und erstellende Demo-Rolle, Einnahmensumme, Zahlendenliste und eine Anlage mit Datum, Person, Betrag, Zahlungsreferenz und erfassender Rolle für jeden einzelnen Geldeingang. Tabellenköpfe werden bei Seitenwechseln wiederholt. Mitgliedsnummern und PIN-Prüfwerte werden nicht übernommen.
+
+Ein Export ist ein Schnappschuss des aktuellen Demo-Datenstands. Die Monatsreferenz bezeichnet den Zeitraum, nicht einen unveränderlich archivierten Beleg. Eine steuerliche Aufteilung, Kontierung, Belegsperre oder direkte Übertragung in eine Buchhaltungssoftware ist noch nicht implementiert. Die PDFs sind wegen der fiktiven Daten ausdrücklich als DEMO gekennzeichnet. Bei einer fehlerhaften oder nicht zuordenbaren Zahlung wird die Erstellung mit einer Fehlermeldung unterbunden.
+
+pdfmake verwendet ein CommonJS-Browserbundle. Die entsprechenden Angular-Optimierungshinweise sind bekannt; PDF-Erzeugung und Schriftdateien liegen in separaten, erst beim Export geladenen Chunks.
+
+### Allgemeine Demo-Grenzen
 
 25 fiktive Mitglieder, 6 Gäste, 17 Artikel und sechs Monate Verzehr, Zahlungen und eine historische Korrektur. Alle Summen basieren auf derselben Buchungshistorie, Geldbeträge auf ganzzahligen Cent-Werten. Ein neues Demo-Dataset orientiert sich am Datum des Browsers. Wird es länger aufbewahrt, bleiben seine ursprünglichen Zeiträume bestehen; bei Bedarf zurücksetzen.
 
@@ -125,4 +146,4 @@ npm.cmd run test:domain
 npm.cmd run build
 ```
 
-Die Rechenprüfungen decken Seed-Konsistenz, monatliche Restbeträge, Teil-/Vollzahlung, abgelehnte Vorauszahlung, historische Preise, Korrekturen, Stornos, öffentliche Monatsübersichten und flexible Datumsbereiche ab. Für Datumsbereiche werden inklusive Tagesgrenzen, Schaltjahre, Sommerzeit, Quartale und gleich lange Vergleichszeiträume geprüft. Zusätzlich werden Browser-Interaktionen, bekannte Jahres-/Quartalsvergleichswerte, Exporte, lokale Ressourcen sowie die vorgegebenen Tablet- und Desktopgrößen geprüft. Screenshots werden außerhalb des Quellprojekts als Ausgaben bereitgestellt.
+Die Rechenprüfungen decken Seed-Konsistenz, monatliche Restbeträge, Teil-/Vollzahlung, abgelehnte Vorauszahlung, historische Preise, Korrekturen, Stornos, persönliche Monatsübersichten, PIN-Regeln und flexible Datumsbereiche ab. Für Datumsbereiche werden inklusive Tagesgrenzen, Schaltjahre, Sommerzeit, Quartale und gleich lange Vergleichszeiträume geprüft. Die Monatsbeleg-Prüfungen unterscheiden Zahlung und Verzehr, beziehen ältere Forderungen und Teilzahlungen ein und schließen nicht zahlende Personen aus. Zusätzlich werden Browser-Interaktionen, bekannte Jahres-/Quartalsvergleichswerte, Exporte, lokale Ressourcen sowie die vorgegebenen Tablet- und Desktopgrößen geprüft. PDF-Dateien werden auf Text, Beträge, Namen, Seitenzahlen und A4-Format geprüft und mit Poppler für eine Sichtkontrolle gerendert. Screenshots und Beispiel-PDFs werden außerhalb des Quellprojekts als Ausgaben bereitgestellt.

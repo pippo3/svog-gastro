@@ -9,7 +9,8 @@ import { IconComponent } from './ui';
 import { DateRange, PeriodPreset, dayKey, withinRange, presetRange, previousRange, previousYearRange, rangeError, rangeLabel, rangeBuckets } from './date-range';
 import { AccountAccessService } from './account-access.service';
 import { createPinCredential, isPinCredential, memberInitialPin, normalizeMemberNumber, validPin } from './pin';
-@Component({selector:'app-admin',standalone:true,imports:[FormsModule,TableModule,DialogModule,ChartModule,IconComponent],templateUrl:'./admin.html'})
+import { MonthlyReceiptComponent } from './monthly-receipt.component';
+@Component({selector:'app-admin',standalone:true,imports:[FormsModule,TableModule,DialogModule,ChartModule,IconComponent,MonthlyReceiptComponent],templateUrl:'./admin.html'})
 export class AdminComponent implements OnDestroy {
  store=inject(MockService);readOnly=input(false);actor=input('Demo-Kassiererin');exit=output();logout=output();online=output();
  access=inject(AccountAccessService);memberNumber='';personPin='';personPinConfirmation='';resetPersonPin=false;personBusy=false;private personRequest=0;
@@ -21,7 +22,7 @@ export class AdminComponent implements OnDestroy {
  constructor(){effect(()=>{if(this.readOnly()){this.page.set('dashboard');this.dialog='';this.query='';this.category.set('Alle');}});}
  @HostListener('document:pointerdown') touch(){this.activity=Date.now();} @HostListener('document:keydown') key(){this.activity=Date.now();}
  ngOnDestroy(){clearInterval(this.idleTimer);clearTimeout(this.toastTimer);}
- nav=[['dashboard','th-large','Dashboard'],['members','users','Mitglieder'],['guests','user-plus','Gäste'],['articles','tags','Artikel und Preise'],['bookings','receipt','Buchungen'],['accounts','wallet','Mitgliederkonten'],['payments','money-bill','Barzahlungen'],['stats','chart-bar','Auswertungen'],['settings','cog','Einstellungen']];
+ nav=[['dashboard','th-large','Dashboard'],['members','users','Mitglieder'],['guests','user-plus','Gäste'],['articles','tags','Artikel und Preise'],['bookings','receipt','Buchungen'],['accounts','wallet','Mitgliederkonten'],['payments','money-bill','Barzahlungen'],['receipt','file-pdf','Monatsbeleg'],['stats','chart-bar','Auswertungen'],['settings','cog','Einstellungen']];
  categories=['Alkoholfrei','Bier','Heißgetränke','Speisen','Sonstiges'];name=fullName;sum=bookingSum;
  money(n:number){return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n/100);}
  date(d:string){return d?new Date(d).toLocaleDateString('de-DE'): '—';}
@@ -29,7 +30,7 @@ export class AdminComponent implements OnDestroy {
  color(token:string){return getComputedStyle(document.documentElement).getPropertyValue(token).trim();}
  monthLabel(d:string){return new Date(d+'-01T12:00:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'});}
  heading(){return this.nav.find(n=>n[0]===this.page())?.[2]||'Dashboard';}
- description(){return ({dashboard:'Ein Überblick über euren Verzehr und die Vereinskasse.',members:'Mitglieder pflegen und ihre Verzehrkonten im Blick behalten.',guests:'Spontane Besuche. Einfache Verwaltung.',articles:'Euer Sortiment, eure Preise. Historische Buchungen bleiben erhalten.',bookings:'Jeder Verzehr nachvollziehbar – auch nach einer Korrektur.',accounts:'Alle Beträge bleiben über Monatsgrenzen hinweg nachvollziehbar.',payments:'Erhaltenes Bargeld dokumentieren und zuordnen.',stats:'Was wird gern gewählt? Eine Grundlage für euren nächsten Einkauf.',settings:'Demo-Einstellungen und Vorschau auf den lokalen Betrieb.'} as Record<string,string>)[this.page()];}
+ description(){return ({dashboard:'Ein Überblick über euren Verzehr und die Vereinskasse.',members:'Mitglieder pflegen und ihre Verzehrkonten im Blick behalten.',guests:'Spontane Besuche. Einfache Verwaltung.',articles:'Euer Sortiment, eure Preise. Historische Buchungen bleiben erhalten.',bookings:'Jeder Verzehr nachvollziehbar – auch nach einer Korrektur.',accounts:'Alle Beträge bleiben über Monatsgrenzen hinweg nachvollziehbar.',payments:'Erhaltenes Bargeld dokumentieren und zuordnen.',receipt:'Der monatliche Beleg über tatsächlich erhaltenes Bargeld – mit PDF-Export.',stats:'Was wird gern gewählt? Eine Grundlage für euren nächsten Einkauf.',settings:'Demo-Einstellungen und Vorschau auf den lokalen Betrieb.'} as Record<string,string>)[this.page()];}
  go(id:string){this.page.set(id);this.query='';this.status='all';}
  matchesDate(d:string){return withinRange(d,this.range());}
  labelRange=rangeLabel;
