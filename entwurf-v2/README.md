@@ -41,6 +41,7 @@ PrimeNG 22 wurde geprüft. Diese neuere Hauptversion verlangt einen Lizenzschlü
 - `src/app/admin.ts` und `.html`: Verwaltung, Konten, Zahlungen, Berichtigungen, Auswertungen und Demo-Einstellungen
 - `src/app/domain.ts`: Typen, konsistente Beispieldaten, Berechnungen und Buchungsregeln
 - `src/app/mock.service.ts`: lokaler Mock-Service mit Browser-Speicherung und Rücksetzen
+- `src/app/date-range.ts`: inklusive Datumsgrenzen, Quartals-/Jahresvorgaben, Vergleichszeiträume und Diagrammabschnitte
 - `src/app/ui.ts`: gemeinsame Icons und deterministische Produktillustrationen
 - `src/theme.ts`: eigenes PrimeNG-Preset auf Basis Aura
 - `src/styles.css`: zentrale Design Tokens, Komponentenstile und responsive Layouts
@@ -81,7 +82,10 @@ Ergänzt um semantische Erfolgs-, Warn-, Fehler- und Informationsfarben und Farb
 - Durchsuchbare/sortierbare Konten, monatliche Restbeträge nach Verrechnung auf älteste Forderungen
 - Bar- und Teilzahlungen, Validierung gegen Vorauszahlung; Zahlungsdatum und Demo-Verantwortlicher
 - Korrekturen und Stornos mit Begründung; Originalbuchung bleibt nachvollziehbar erhalten
-- Zeitraum Monat/Jahr, Kategorienfilter, CSV-Downloads inklusive Kontoaufstellung
+- Freie Von-/Bis-Daten mit Kalendereingabe in Dashboard, Auswertungen, Buchungen und Barzahlungen. Schnellauswahl für aktuellen Monat, Vormonat, aktuelles Quartal, aktuelles Jahr und Vorjahr. Freie Eingaben werden mit „Übernehmen“ angewendet; ungültige Daten verändern die angewendete Auswahl nicht.
+- Optionaler Vergleich mit dem Vorjahreszeitraum, dem direkt vorhergehenden gleich langen Zeitraum oder frei eingegebenen Vergleichsdaten. Kennzahlen und Artikelmengen/-umsätze werden nebeneinander mit absoluten und prozentualen Abweichungen für die Kennzahlen gezeigt. Fehlende Verzehrdaten werden ausdrücklich benannt; eine prozentuale Veränderung ohne Basis wird nicht erfunden.
+- Die Diagramme beziehen sich auf die angewendete Auswahl. Kurze Zeiträume werden nach Tagen, längere nach Monaten beziehungsweise Jahresabschnitten dargestellt. Datumsgrenzen sind einschließlich des gewählten Endtags und beziehen sich auf die lokale Kalenderzeit des Browsers. Der Gesamtbetrag offener Mitgliedskonten bleibt ausdrücklich über alle Monate bestehen.
+- Kategorienfilter und CSV-Downloads inklusive Kontoaufstellung. Die gefilterten Exporte nennen ihren Zeitraum; Artikel-Exporte enthalten bei aktiviertem Vergleich auch die Vergleichsdaten und Werte.
 - Simulierter Online-Lesemodus mit Dashboard und Auswertungen
 - Lokaler Browser-Speicher über Neuladen hinweg; Rücksetzen unter Einstellungen
 
@@ -100,4 +104,4 @@ npm.cmd run test:domain
 npm.cmd run build
 ```
 
-Die Rechenprüfungen decken Seed-Konsistenz, monatliche Restbeträge, Teil-/Vollzahlung, abgelehnte Vorauszahlung, historische Preise, Korrekturen und Stornos ab. Zusätzlich werden Browser-Interaktionen, lokale Ressourcen sowie die vorgegebenen Tablet- und Desktopgrößen geprüft. Screenshots werden außerhalb des Quellprojekts als Ausgaben bereitgestellt.
+Die Rechenprüfungen decken Seed-Konsistenz, monatliche Restbeträge, Teil-/Vollzahlung, abgelehnte Vorauszahlung, historische Preise, Korrekturen, Stornos, öffentliche Monatsübersichten und flexible Datumsbereiche ab. Für Datumsbereiche werden inklusive Tagesgrenzen, Schaltjahre, Sommerzeit, Quartale und gleich lange Vergleichszeiträume geprüft. Zusätzlich werden Browser-Interaktionen, bekannte Jahres-/Quartalsvergleichswerte, Exporte, lokale Ressourcen sowie die vorgegebenen Tablet- und Desktopgrößen geprüft. Screenshots werden außerhalb des Quellprojekts als Ausgaben bereitgestellt.
