@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { seed, account, outstandingMonths, recordPayment, recordBooking, correctBooking, bookingSum } from '../src/app/domain.ts';
+import { seed, account, accountMonths, outstandingMonths, recordPayment, recordBooking, correctBooking, bookingSum } from '../src/app/domain.ts';
 test('seed has consistent accounting, paid and partial accounts, multi-month data',()=>{
  const s=seed();assert.equal(s.people.filter(p=>p.kind==='member').length,25);assert.equal(s.people.filter(p=>p.kind==='guest').length,6);assert(s.articles.length>=15);assert(new Set(s.bookings.map(b=>b.date.slice(0,7))).size>=6);
  const rows=s.people.map(p=>account(s,p.id));assert(rows.some(a=>a.open===0));assert(rows.some(a=>a.payments>0&&a.open>0));assert(rows.every(a=>a.open>=0));
@@ -12,3 +12,15 @@ test('price changes preserve historical prices; duplicate correction rejected',(
 test('inactive articles and invalid quantities rejected, zero quantity correction cancels',()=>{const s=seed();s.articles[0].active=false;assert.throws(()=>recordBooking(s,'p1',{'a1':1}));assert.throws(()=>recordBooking(s,'p1',{'a3':1.5}));assert.throws(()=>recordBooking(s,'p1',{}));const b=recordBooking(s,'p1',{'a3':1});const before=account(s,'p1').open;correctBooking(s,b.id,[0],'Versehentlich eingetragen');assert.equal(account(s,'p1').open,before-150);assert.equal(b.status,'cancelled');});
 test('cancellation cannot silently create a prepaid credit',()=>{const s=seed();const b=recordBooking(s,'p2',{'a3':1});recordPayment(s,'p2',150,'test');assert.throws(()=>correctBooking(s,b.id,null,'bereits bezahlt'));assert.equal(b.status,'posted');});
 test('account summary does not overwrite person surname',()=>{const s=seed(),p=s.people[0],row={...p,...account(s,p.id)};assert.equal(row.last,'Weber');assert(row.lastBooking.includes('T'));});
+test('public monthly overview allocates later payments to oldest debts',()=>{
+ const s=seed();s.bookings=s.bookings.filter(b=>b.personId!=='p1');s.payments=s.payments.filter(p=>p.personId!=='p1');
+ const january=recordBooking(s,'p1',{'a3':2});january.date='2026-01-10T12:00:00.000Z';
+ const february=recordBooking(s,'p1',{'a1':5});february.date='2026-02-10T12:00:00.000Z';
+ recordPayment(s,'p1',450,'test');s.payments.at(-1)!.date='2026-03-10T12:00:00.000Z';
+ assert.deepEqual(accountMonths(s,'p1'),[{month:'2026-02',spent:500,allocated:150,open:350},{month:'2026-01',spent:300,allocated:300,open:0}]);
+ assert.equal(accountMonths(s,'p1').reduce((n,m)=>n+m.open,0),account(s,'p1').open);
+});
+test('public overview handles a new guest without bookings and excluded cancellations',()=>{
+ const s=seed();s.people.push({id:'new-guest',first:'Test',last:'Gast',kind:'guest'});assert.deepEqual(accountMonths(s,'new-guest'),[]);assert.equal(account(s,'new-guest').open,0);
+ const b=recordBooking(s,'new-guest',{'a3':2});correctBooking(s,b.id,null,'Fehleingabe');assert.deepEqual(accountMonths(s,'new-guest'),[]);assert.equal(account(s,'new-guest').spent,0);
+});

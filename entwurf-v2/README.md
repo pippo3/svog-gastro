@@ -37,6 +37,7 @@ PrimeNG 22 wurde geprüft. Diese neuere Hauptversion verlangt einen Lizenzschlü
 ## Projektstruktur
 
 - `src/app/kiosk.ts` und `.html`: Personenauswahl, Gastanlage, Artikel und Mengen, Buchung, Erfolg und Inaktivität
+- `src/app/public-account.ts` und `.html`: öffentliche Kontoübersicht für Mitglieder und Gäste, Monatsaufteilung und filterbarer Verlauf
 - `src/app/admin.ts` und `.html`: Verwaltung, Konten, Zahlungen, Berichtigungen, Auswertungen und Demo-Einstellungen
 - `src/app/domain.ts`: Typen, konsistente Beispieldaten, Berechnungen und Buchungsregeln
 - `src/app/mock.service.ts`: lokaler Mock-Service mit Browser-Speicherung und Rücksetzen
@@ -65,7 +66,10 @@ Ergänzt um semantische Erfolgs-, Warn-, Fehler- und Informationsfarben und Farb
 
 ## Interaktive Funktionen
 
-- Alphabetische Personenwahl, Suche und Filter für Mitglieder/Gäste, keine Kontostände in der Selbstbedienung
+- Alphabetische Personenwahl, Suche und Filter für Mitglieder/Gäste, keine Kontostände auf den Start-Namenskacheln
+- Öffentliche, rein lesende Kontoansicht ohne Anmeldung für Mitglieder und Gäste: auf der Startseite „Mein Verzehr & Konto“ wählen und den eigenen Namen auswählen. Alternativ aus der Artikelauswahl über „Mein Konto“ aufrufen. Auf den Namenskacheln werden keine Salden angezeigt.
+- Kontogesamtstand mit Verzehr, erhaltenen Barzahlungen, offenem Betrag und Rest aus Vormonaten; monatliche Aufteilung sowie filterbarer Verlauf mit Einzelpositionen, Zahlungsdaten und Korrekturen. „Davon bezahlt“ pro Monat bezeichnet die Verrechnung auf die ältesten Forderungen, nicht den tatsächlichen Zahlungseingangsmonat.
+- Die öffentliche Ansicht bietet keine Zahlungs- oder Bearbeitungsaktionen. Nach Inaktivität erfolgt eine Rückfrage und die Rückkehr zur Personenauswahl. Eine noch ungebuchte Artikelauswahl bleibt beim Wechsel zu „Mein Konto“ und zurück erhalten.
 - Spontane Gastanlage mit Pflichtfeldern und Dublettenhinweis
 - Artikelkacheln mit lokal gerenderten Illustrationen und Plus/Minus, Mengenanzeige und Auswahlübersicht
 - Hochformat: fixierter Buchungsabschluss und aufklappbare Auswahl

@@ -22,6 +22,13 @@ export function outstandingMonths(s: State, id: string) {
   });
   return months;
 }
+export function accountMonths(s: State, id: string) {
+  const remaining=outstandingMonths(s,id), spent:Record<string,number>={};
+  for(const b of s.bookings.filter(b=>b.personId===id&&b.status==='posted')) {
+    const month=b.date.slice(0,7);spent[month]=(spent[month]||0)+bookingSum(b);
+  }
+  return Object.entries(spent).map(([month,total])=>({month,spent:total,allocated:total-(remaining[month]||0),open:remaining[month]||0})).sort((a,b)=>b.month.localeCompare(a.month));
+}
 export function recordPayment(s: State, personId: string, amount: number, actor: string) {
   if (!s.people.some(p => p.id === personId)) throw Error('Person nicht gefunden.');
   if (!cents(amount) || amount > account(s, personId).open) throw Error('Der Betrag muss größer als null sein und darf den offenen Betrag nicht übersteigen.');
