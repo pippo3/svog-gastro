@@ -8,7 +8,7 @@ const dateTime=(value:string)=>new Date(value).toLocaleString('de-DE',{timeZone:
 const navy='#1A3560',ink='#0D1A2E',muted='#48526A',cream='#FFFFFF',sand='#48526A',line='#E3DED5';
 const tableLayout:CustomTableLayout={hLineWidth:i=>i===0?0:0.5,vLineWidth:()=>0,hLineColor:()=>line,paddingLeft:()=>8,paddingRight:()=>8,paddingTop:()=>2.5,paddingBottom:()=>2.5,fillColor:i=>i===0?cream:null};
 const head=(text:string,right=false):TableCell=>({text,bold:true,color:navy,fontSize:8.5,alignment:right?'right':'left'});
-const stampWidth=50*72/25.4,stampHeight=40*72/25.4;
+const stampWidth=62.5*72/25.4,stampHeight=20*72/25.4;
 
 export function receiptDocument(report:MonthlyReceipt,logo:string):TDocumentDefinitions {
   const payerRows:TableCell[][]=report.payers.map(p=>[{text:p.name,bold:true},p.kind==='member'?'Mitglied':'Gast',{text:money(p.consumed),alignment:'right'},{text:money(p.paid),alignment:'right',bold:true}]);
