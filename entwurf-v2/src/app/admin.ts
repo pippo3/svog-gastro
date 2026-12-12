@@ -4,7 +4,7 @@ import { TableModule } from 'primeng/table';
 import { DialogModule } from 'primeng/dialog';
 import { ChartModule } from 'primeng/chart';
 import { MockService } from './mock.service';
-import { Person, Article, Booking, fullName, bookingSum, account, outstandingMonths, recordPayment, correctBooking } from './domain';
+import { Person, Article, Booking, fullName, bookingSum, account, outstandingMonths, recordPayment, correctBooking, PaymentMethod, paymentMethod, paymentLabel } from './domain';
 import { IconComponent } from './ui';
 import { DateRange, PeriodPreset, dayKey, withinRange, presetRange, previousRange, previousYearRange, rangeError, rangeLabel, rangeBuckets } from './date-range';
 import { AccountAccessService } from './account-access.service';
@@ -17,20 +17,20 @@ export class AdminComponent implements OnDestroy {
  page=signal('dashboard');collapsed=false;query='';status='all';period=signal<PeriodPreset>('month');category=signal('Alle');toast=signal('');private toastTimer:ReturnType<typeof setTimeout>|undefined;
  range=signal<DateRange>(presetRange('month'));comparison=signal<DateRange|null>(null);
  startDate=this.range().start;endDate=this.range().end;compareMode:'none'|'previous'|'year'|'custom'='none';compareStart='';compareEnd='';rangeErrorMessage='';
- dialog=''; error=''; selectedPerson:Person|null=null;selectedBooking:Booking|null=null;editId='';first='';last='';personKind:'member'|'guest'='member';articleName='';articleSize='';articleCategory='Alkoholfrei';price:number|null=null;amount:number|null=null;payPerson='';reason='';quantities:number[]=[];
+ dialog=''; error=''; selectedPerson:Person|null=null;selectedBooking:Booking|null=null;editId='';first='';last='';personKind:'member'|'guest'='member';articleName='';articleSize='';articleCategory='Alkoholfrei';price:number|null=null;amount:number|null=null;payPerson='';payMethod:PaymentMethod='cash';payDate='';reason='';quantities:number[]=[];
  private activity=Date.now();private idleTimer=setInterval(()=>{if(Date.now()-this.activity>600000)this.logout.emit();},10000);
  constructor(){effect(()=>{if(this.readOnly()){this.page.set('dashboard');this.dialog='';this.query='';this.category.set('Alle');}});}
  @HostListener('document:pointerdown') touch(){this.activity=Date.now();} @HostListener('document:keydown') key(){this.activity=Date.now();}
  ngOnDestroy(){clearInterval(this.idleTimer);clearTimeout(this.toastTimer);}
- nav=[['dashboard','th-large','Dashboard'],['members','users','Mitglieder'],['guests','user-plus','Gäste'],['articles','tags','Artikel und Preise'],['bookings','receipt','Buchungen'],['accounts','wallet','Mitgliederkonten'],['payments','money-bill','Barzahlungen'],['receipt','file-pdf','Monatsbeleg'],['stats','chart-bar','Auswertungen'],['settings','cog','Einstellungen']];
- categories=['Alkoholfrei','Bier','Heißgetränke','Speisen','Sonstiges'];name=fullName;sum=bookingSum;
+ nav=[['dashboard','th-large','Dashboard'],['members','users','Mitglieder'],['guests','user-plus','Gäste'],['articles','tags','Artikel und Preise'],['bookings','receipt','Buchungen'],['accounts','wallet','Mitgliederkonten'],['payments','money-bill','Zahlungen'],['receipt','file-pdf','Monatsbeleg'],['stats','chart-bar','Auswertungen'],['settings','cog','Einstellungen']];
+ categories=['Alkoholfrei','Bier','Heißgetränke','Speisen','Sonstiges'];name=fullName;sum=bookingSum;paymentLabel=paymentLabel;
  money(n:number){return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n/100);}
  date(d:string){return d?new Date(d).toLocaleDateString('de-DE'): '—';}
  nowDate(){return new Date().toISOString();}
  color(token:string){return getComputedStyle(document.documentElement).getPropertyValue(token).trim();}
  monthLabel(d:string){return new Date(d+'-01T12:00:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'});}
  heading(){return this.nav.find(n=>n[0]===this.page())?.[2]||'Dashboard';}
- description(){return ({dashboard:'Ein Überblick über euren Verzehr und die Vereinskasse.',members:'Mitglieder pflegen und ihre Verzehrkonten im Blick behalten.',guests:'Spontane Besuche. Einfache Verwaltung.',articles:'Euer Sortiment, eure Preise. Historische Buchungen bleiben erhalten.',bookings:'Jeder Verzehr nachvollziehbar – auch nach einer Korrektur.',accounts:'Alle Beträge bleiben über Monatsgrenzen hinweg nachvollziehbar.',payments:'Erhaltenes Bargeld dokumentieren und zuordnen.',receipt:'Der monatliche Beleg über tatsächlich erhaltenes Bargeld – mit PDF-Export.',stats:'Was wird gern gewählt? Eine Grundlage für euren nächsten Einkauf.',settings:'Demo-Einstellungen und Vorschau auf den lokalen Betrieb.'} as Record<string,string>)[this.page()];}
+ description(){return ({dashboard:'Ein Überblick über euren Verzehr und die Vereinskasse.',members:'Mitglieder pflegen und ihre Verzehrkonten im Blick behalten.',guests:'Spontane Besuche. Einfache Verwaltung.',articles:'Euer Sortiment, eure Preise. Historische Buchungen bleiben erhalten.',bookings:'Jeder Verzehr nachvollziehbar – auch nach einer Korrektur.',accounts:'Alle Beträge bleiben über Monatsgrenzen hinweg nachvollziehbar.',payments:'Bargeld und eingegangene Banküberweisungen dokumentieren und zuordnen.',receipt:'Der monatliche Beleg über tatsächlich erhaltenes Bargeld mit separater Überweisungsübersicht und PDF-Export.',stats:'Was wird gern gewählt? Eine Grundlage für euren nächsten Einkauf.',settings:'Demo-Einstellungen und Vorschau auf den lokalen Betrieb.'} as Record<string,string>)[this.page()];}
  go(id:string){this.page.set(id);this.query='';this.status='all';}
  matchesDate(d:string){return withinRange(d,this.range());}
  labelRange=rangeLabel;
@@ -57,10 +57,10 @@ export class AdminComponent implements OnDestroy {
  }
  ledger=computed(()=>this.store.state().bookings.filter(b=>b.status==='posted'));
  filtered=computed(()=>this.ledger().filter(b=>this.matchesDate(b.date)).map(b=>({...b,lines:b.lines.filter(l=>this.category()==='Alle'||l.category===this.category())})).filter(b=>b.lines.length));
- metrics=computed(()=>{const s=this.store.state(),rows=s.people.map(p=>account(s,p.id));return {revenue:this.filtered().reduce((s,b)=>s+bookingSum(b),0),open:rows.reduce((s,r)=>s+r.open,0),payments:s.payments.filter(p=>this.matchesDate(p.date)).reduce((s,p)=>s+p.amount,0),count:this.filtered().length,people:rows.filter(r=>r.open>0).length};});
+ metrics=computed(()=>{const s=this.store.state(),rows=s.people.map(p=>account(s,p.id));return {revenue:this.filtered().reduce((s,b)=>s+bookingSum(b),0),open:rows.reduce((s,r)=>s+r.open,0),payments:s.payments.filter(p=>paymentMethod(p)==='cash'&&this.matchesDate(p.date)).reduce((s,p)=>s+p.amount,0),count:this.filtered().length,people:rows.filter(r=>r.open>0).length};});
  articleStats=computed(()=>this.articlesInRange(this.range()));
  referenceStats=computed(()=>this.comparison()?this.articlesInRange(this.comparison()!):[]);
- referenceMetrics=computed(()=>{const r=this.comparison();if(!r)return {revenue:0,payments:0,count:0};return {revenue:this.referenceStats().reduce((s,a)=>s+a.revenue,0),payments:this.store.state().payments.filter(p=>withinRange(p.date,r)).reduce((s,p)=>s+p.amount,0),count:this.ledger().filter(b=>withinRange(b.date,r)&&b.lines.some(l=>this.category()==='Alle'||l.category===this.category())).length};});
+ referenceMetrics=computed(()=>{const r=this.comparison();if(!r)return {revenue:0,payments:0,count:0};return {revenue:this.referenceStats().reduce((s,a)=>s+a.revenue,0),payments:this.store.state().payments.filter(p=>paymentMethod(p)==='cash'&&withinRange(p.date,r)).reduce((s,p)=>s+p.amount,0),count:this.ledger().filter(b=>withinRange(b.date,r)&&b.lines.some(l=>this.category()==='Alle'||l.category===this.category())).length};});
  comparisonRows=computed(()=>[{label:'Verzehrumsatz',value:this.metrics().revenue,reference:this.referenceMetrics().revenue,money:true},{label:'Barzahlungen (alle Kategorien)',value:this.metrics().payments,reference:this.referenceMetrics().payments,money:true},{label:'Verzehrbuchungen',value:this.metrics().count,reference:this.referenceMetrics().count,money:false}]);
  articleComparison=computed(()=>{const current=this.articleStats(),reference=this.referenceStats(),ids=new Set([...current.map(a=>a.id),...reference.map(a=>a.id)]);return [...ids].map(id=>{const a=current.find(x=>x.id===id),b=reference.find(x=>x.id===id);return {id,name:(a||b)!.name,currentQuantity:a?.quantity||0,referenceQuantity:b?.quantity||0,currentRevenue:a?.revenue||0,referenceRevenue:b?.revenue||0};}).sort((a,b)=>b.currentQuantity-a.currentQuantity||b.referenceQuantity-a.referenceQuantity);});
  comparisonValue(value:number,money:boolean){return money?this.money(value):value.toLocaleString('de-DE');}
@@ -130,18 +130,18 @@ export class AdminComponent implements OnDestroy {
  toggle(a:Article){this.guarded(()=>{this.store.change(s=>{s.articles.find(x=>x.id===a.id)!.active=!a.active;});this.notify(a.active?'Artikel deaktiviert.':'Artikel aktiviert.');});}
  promote(p:Person){this.openPerson('member',p);}
  detail(p:Person){this.selectedPerson=p;this.dialog='detail';this.error='';}
- openPayment(p?:Person){if(this.readOnly())return;this.dialog='payment';this.error='';this.payPerson=p?.id||'';this.amount=p?account(this.store.state(),p.id).open/100:null;}
+ openPayment(p?:Person){if(this.readOnly())return;this.dialog='payment';this.error='';this.payPerson=p?.id||'';this.payMethod='cash';this.payDate=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});this.amount=p?account(this.store.state(),p.id).open/100:null;}
  paymentOpen(){return this.payPerson?account(this.store.state(),this.payPerson).open:0;}
- savePayment(){this.guarded(()=>{if(!this.payPerson||!this.amount||!Number.isFinite(this.amount))throw Error('Bitte eine Person und einen gültigen Betrag auswählen.');this.store.change(s=>recordPayment(s,this.payPerson,Math.round(this.amount!*100),this.actor()));this.dialog='';this.notify('Barzahlung erfasst. Älteste offene Beträge werden zuerst ausgeglichen.');});}
+ savePayment(){this.guarded(()=>{if(!this.payDate)throw Error('Bitte das Eingangsdatum angeben.');if(!this.payPerson||!this.amount||!Number.isFinite(this.amount))throw Error('Bitte eine Person und einen gültigen Betrag auswählen.');this.store.change(s=>recordPayment(s,this.payPerson,Math.round(this.amount!*100),this.actor(),this.payMethod,this.payDate));this.dialog='';this.notify((this.payMethod==='bank'?'Banküberweisung':'Barzahlung')+' erfasst. Älteste offene Beträge werden zuerst ausgeglichen.');});}
  correction(b:Booking,cancel=false){if(this.readOnly())return;this.dialog=cancel?'cancel':'correction';this.selectedBooking=b;this.quantities=b.lines.map(l=>l.quantity);this.reason='';this.error='';}
  saveCorrection(){this.guarded(()=>{this.store.change(s=>correctBooking(s,this.selectedBooking!.id,this.dialog==='cancel'?null:this.quantities,this.reason));this.dialog='';this.notify('Änderung nachvollziehbar erfasst. Der Originaleintrag bleibt erhalten.');});}
  download(kind:string){
   const decimal=(n:number)=>(n/100).toFixed(2).replace('.',',');let rows:unknown[][]=[];
   if(kind==='stats'&&this.comparison())rows=[['Artikel','Menge Auswahl','Menge Vergleich','Umsatz Auswahl EUR','Umsatz Vergleich EUR'],...this.articleComparison().map(a=>[a.name,a.currentQuantity,a.referenceQuantity,decimal(a.currentRevenue),decimal(a.referenceRevenue)])];
   else if(kind==='stats')rows=[['Artikel','Kategorie','Menge','Umsatz EUR'],...this.articleStats().map(a=>[a.name,a.category,a.quantity,decimal(a.revenue)])];
-  else if(kind==='payments')rows=[['Datum','Person','Barzahlung EUR','Erfasst durch'],...this.payments().map(p=>[this.date(p.date),this.personName(p.personId),decimal(p.amount),p.actor])];
+  else if(kind==='payments')rows=[['Datum','Person','Zahlungsart','Betrag EUR','Erfasst durch'],...this.payments().map(p=>[this.date(p.date),this.personName(p.personId),paymentLabel(p),decimal(p.amount),p.actor])];
   else if(kind==='bookings')rows=[['Datum','Person','Artikel','Menge','Einzelpreis EUR','Status','Korrekturgrund'],...this.bookings().flatMap(b=>b.lines.map(l=>[this.date(b.date),this.personName(b.personId),l.name,l.quantity,decimal(l.price),b.status,b.note]))];
-  else if(kind==='detail'&&this.selectedPerson)rows=[['Konto',fullName(this.selectedPerson)],['Offen EUR',decimal(this.personAccount()!.open)],[],['Datum','Typ','Artikel','Menge','Einzelpreis EUR','Betrag EUR','Hinweis'],...this.personHistory().flatMap(b=>b.lines.map(l=>[this.date(b.date),b.status==='cancelled'?'Storniert':'Verzehr',l.name,l.quantity,decimal(l.price),decimal(l.price*l.quantity),b.note])),...this.personPayments().map(p=>[this.date(p.date),'Barzahlung','','','',decimal(-p.amount),p.actor])];
+  else if(kind==='detail'&&this.selectedPerson)rows=[['Konto',fullName(this.selectedPerson)],['Offen EUR',decimal(this.personAccount()!.open)],[],['Datum','Typ','Artikel','Menge','Einzelpreis EUR','Betrag EUR','Hinweis'],...this.personHistory().flatMap(b=>b.lines.map(l=>[this.date(b.date),b.status==='cancelled'?'Storniert':'Verzehr',l.name,l.quantity,decimal(l.price),decimal(l.price*l.quantity),b.note])),...this.personPayments().map(p=>[this.date(p.date),paymentLabel(p),'','','',decimal(-p.amount),p.actor])];
   else rows=[['Person','Verzehr EUR','Zahlungen EUR','Offen EUR','Letzte Buchung'],...this.rows().map(p=>[p.name,decimal(p.spent),decimal(p.payments),decimal(p.open),this.date(p.lastBooking)])];
   if(['stats','payments','bookings'].includes(kind)){
    const metadata:unknown[][]=[['Zeitraum',this.range().start,this.range().end]];

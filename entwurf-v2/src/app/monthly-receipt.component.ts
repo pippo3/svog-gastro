@@ -11,7 +11,7 @@ export class MonthlyReceiptComponent implements OnDestroy {
   readonly busy=signal(false);readonly exportError=signal('');readonly exportNotice=signal('');private destroyed=false;
   readonly result=computed(()=>{try{if(!validReceiptMonth(this.month()))return {report:null,error:'Bitte einen gültigen Berichtsmonat auswählen.'};return {report:createMonthlyReceipt(this.store.state(),this.month(),this.actor()),error:''};}catch(error){return {report:null,error:(error as Error).message};}});
   money(n:number){return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n/100);}
-  date(value:string){return new Date(value).toLocaleString('de-DE',{timeZone:RECEIPT_TIME_ZONE,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
+  date(value:string){return new Date(value).toLocaleDateString('de-DE',{timeZone:RECEIPT_TIME_ZONE,day:'2-digit',month:'2-digit',year:'numeric'});}
   changeMonth(value:string){this.month.set(value);this.exportError.set('');this.exportNotice.set('');}
   async exportPdf(){
     if(this.busy()||!this.result().report)return;this.busy.set(true);this.exportError.set('');this.exportNotice.set('');

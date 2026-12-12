@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {State} from '../src/app/domain';
+import {account,recordPayment,outstandingMonths,paymentMethod} from '../src/app/domain.ts';
 import {createMonthlyReceipt,receiptDay,validReceiptMonth} from '../src/app/monthly-receipt.ts';
 const state=():State=>({people:[{id:'m1',first:'Anna',last:'Müller',kind:'member'},{id:'m2',first:'Ben',last:'Unbezahlt',kind:'member'},{id:'g1',first:'Cora',last:'Gast',kind:'guest'}],articles:[],bookings:[
  {id:'old',personId:'m1',date:'2026-01-15T12:00:00Z',lines:[{articleId:'a1',name:'Cola',size:'0,33 l',category:'Getränke',price:100,quantity:20}],status:'posted',note:''},
@@ -14,3 +15,18 @@ test('no payments means no payer rows even if there is monthly consumption',()=>
 test('months are validated and leap-year end dates are correct',()=>{assert(!validReceiptMonth('2026-13'));assert(!validReceiptMonth(''));assert.throws(()=>createMonthlyReceipt(state(),'2026-1','Kasse'));assert.equal(createMonthlyReceipt(state(),'2024-02','Kasse').end,'2024-02-29');assert.equal(createMonthlyReceipt(state(),'2026-02','Kasse').end,'2026-02-28');});
 test('unassigned or malformed monthly cash is rejected rather than silently omitted',()=>{const s=state();s.payments[0].personId='missing';assert.throws(()=>createMonthlyReceipt(s,'2026-02','Kasse'));s.payments[0].personId='m1';s.payments[0].amount=-100;assert.throws(()=>createMonthlyReceipt(s,'2026-02','Kasse'));});
 test('report is a detached snapshot without member numbers or PIN credentials',()=>{const s=state();s.people[0].memberNumber='12340007';const r=createMonthlyReceipt(s,'2026-02','Kasse');s.payments[0].amount=9000;s.people[0].first='Geändert';assert.equal(r.totalCash,1400);assert.equal(r.payers.find(p=>p.id==='m1')!.name,'Anna Müller');assert(!JSON.stringify(r).includes('12340007'));assert(!JSON.stringify(r).includes('pinCredential'));});
+
+test('bank-only and mixed payers are separate from cash, including Berlin month boundaries',()=>{
+ const s=state();s.payments.push({id:'bank-mixed',personId:'m1',date:'2026-02-28T22:59:59Z',amount:400,actor:'Kasse',method:'bank'},{id:'bank-only',personId:'m2',date:'2026-01-31T23:00:00Z',amount:500,actor:'Kasse',method:'bank'},{id:'bank-outside',personId:'m2',date:'2026-02-28T23:00:00Z',amount:50,actor:'Kasse',method:'bank'});
+ const r=createMonthlyReceipt(s,'2026-02','Kasse');assert.equal(r.totalCash,1400);assert.equal(r.paymentCount,3);assert.equal(r.totalBank,900);assert.equal(r.bankPayments.length,2);assert.equal(r.bankPayers.length,2);assert(!r.payers.some(p=>p.id==='m2'));assert.equal(r.bankPayers.find(p=>p.id==='m2')!.consumed,800);assert.equal(r.bankPayers.find(p=>p.id==='m1')!.paid,400);assert.equal(r.totalConsumption,1100);assert.equal(r.bankPayers.reduce((n,p)=>n+p.paid,0),r.totalBank);
+ s.payments=s.payments.filter(p=>p.method==='bank');const only=createMonthlyReceipt(s,'2026-02','Kasse');assert.equal(only.totalCash,0);assert.deepEqual(only.payers,[]);assert.equal(only.totalBank,900);
+});
+test('bank transfer settles an account and oldest debt without creating cash receipts',()=>{
+ const s=state(),before=account(s,'m1').open;recordPayment(s,'m1',before,'Kasse','bank','2026-02-15');assert.equal(account(s,'m1').open,0);assert(Object.values(outstandingMonths(s,'m1')).every(n=>n===0));const r=createMonthlyReceipt(s,'2026-02','Kasse');assert.equal(r.totalCash,1400);assert.equal(r.totalBank,before);assert.equal(paymentMethod(s.payments[0]),'cash');assert.equal(s.payments.at(-1)!.method,'bank');assert.throws(()=>recordPayment(s,'m1',1,'Kasse','bank'));
+});
+test('invalid methods and incoming dates are rejected before changing the ledger',()=>{
+ const s=state(),size=s.payments.length;
+ assert.throws(()=>recordPayment(s,'m1',1,'Kasse','other' as any));
+ for(const day of ['2026-02-30','bad','2999-01-01'])assert.throws(()=>recordPayment(s,'m1',1,'Kasse','bank',day));
+ assert.equal(s.payments.length,size);s.payments[0].method='other' as any;assert.throws(()=>createMonthlyReceipt(s,'2026-02','Kasse'));
+});

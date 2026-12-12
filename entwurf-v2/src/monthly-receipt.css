@@ -9,7 +9,11 @@
 .receipt-metrics article>small{font-size:12px;line-height:1.6;display:block}
 .receipt-metrics .receipt-cash{background:var(--color-primary);border-color:var(--color-primary);color:var(--color-surface)}
 .receipt-cash>span,.receipt-cash>small{color:var(--color-sidebar-text)!important}.receipt-cash app-icon{color:var(--color-accent)}
-.receipt-preview,.receipt-payments,.receipt-context{margin-bottom:24px}
+.receipt-preview,.receipt-payments,.receipt-context,.receipt-bank{margin-bottom:24px}
+.receipt-bank table{min-width:640px}.receipt-bank h3{margin:28px 0 16px}
+.receipt-bank .surface-heading>strong{font:650 28px var(--font-heading);color:var(--color-primary);white-space:nowrap}
+.receipt-bank tbody th{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:var(--color-text)}
+.receipt-bank tfoot th,.receipt-bank tfoot td{background:var(--color-soft);font-weight:650;font-size:13px;padding:18px 12px;border-top:1px solid var(--color-border);text-transform:none;letter-spacing:0}
 .receipt-preview-header{display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--color-border);padding-bottom:24px;margin-bottom:24px}
 .receipt-preview-header img{width:56px;height:68px;object-fit:contain;flex-shrink:0}
 .receipt-kicker{display:block;font-size:10px;letter-spacing:1.5px;color:var(--color-accent-dark);font-weight:600;margin-bottom:8px}

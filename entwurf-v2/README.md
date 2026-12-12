@@ -147,3 +147,11 @@ npm.cmd run build
 ```
 
 Die Rechenprüfungen decken Seed-Konsistenz, monatliche Restbeträge, Teil-/Vollzahlung, abgelehnte Vorauszahlung, historische Preise, Korrekturen, Stornos, persönliche Monatsübersichten, PIN-Regeln und flexible Datumsbereiche ab. Für Datumsbereiche werden inklusive Tagesgrenzen, Schaltjahre, Sommerzeit, Quartale und gleich lange Vergleichszeiträume geprüft. Die Monatsbeleg-Prüfungen unterscheiden Zahlung und Verzehr, beziehen ältere Forderungen und Teilzahlungen ein und schließen nicht zahlende Personen aus. Zusätzlich werden Browser-Interaktionen, bekannte Jahres-/Quartalsvergleichswerte, Exporte, lokale Ressourcen sowie die vorgegebenen Tablet- und Desktopgrößen geprüft. PDF-Dateien werden auf Text, Beträge, Namen, Seitenzahlen und A4-Format geprüft und mit Poppler für eine Sichtkontrolle gerendert. Screenshots und Beispiel-PDFs werden außerhalb des Quellprojekts als Ausgaben bereitgestellt.
+
+### Barzahlung und Banküberweisung
+
+Unter **Verwaltung → Zahlungen → Zahlung erfassen** die Zahlungsart wählen. Als Banküberweisung wird ausschließlich ein bereits auf dem Vereinskonto eingegangener Betrag bestätigt. Das Eingangsdatum ist auswählbar (keine zukünftigen Daten); damit kann auch ein nachträglich erfasster Kontoauszug dem richtigen Monat zugeordnet werden. Beide Methoden reduzieren den offenen Betrag und gleichen ältere Forderungen zuerst aus. Zahlungsübersicht, persönliches Konto und CSV zeigen die Zahlungsart.
+
+Dashboard und Vergleichswerte für Barzahlungen zählen ausschließlich Bargeld. Im Monatsbeleg sind Barzahlungen die Hauptsumme. Banküberweisungen stehen separat mit eigener Summe, Personen, Monatsverzehr und Einzelzahlungen zur Kenntnisnahme. Es gibt keine Addition der Überweisungen zur Bargeldsumme. Eine Person mit beiden Zahlungsarten erscheint in beiden Abschnitten; ihr Monatsverzehr darf deshalb nicht doppelt addiert werden. Bestehende Demo-Zahlungen ohne Zahlungsart gelten weiterhin als Barzahlungen. Neue Beispieldaten enthalten auch Überweisungen.
+
+Das PDF verwendet weiße Hintergründe, dunkle Schrift und dezente Tabellenlinien für einen sparsamen Ausdruck. Keine automatische Bankanbindung; die Verwaltung bestätigt den Eingang manuell.

@@ -3,7 +3,11 @@ export interface Person { id: string; first: string; last: string; kind: 'member
 export interface Article { id: string; name: string; size: string; category: string; price: number; active: boolean; art: string; }
 export interface Line { articleId: string; name: string; size: string; price: number; quantity: number; category: string; }
 export interface Booking { id: string; personId: string; date: string; lines: Line[]; status: 'posted' | 'cancelled'; note: string; replaces?: string; cancelledAt?: string; }
-export interface Payment { id: string; personId: string; date: string; amount: number; actor: string; }
+export type PaymentMethod = 'cash' | 'bank';
+export interface Payment { id: string; personId: string; date: string; amount: number; actor: string; method?: PaymentMethod; }
+// Existing demo payments without a method were recorded as cash.
+export const paymentMethod = (p: Payment): PaymentMethod => p.method ?? 'cash';
+export const paymentLabel = (p: Payment): string => paymentMethod(p)==='bank'?'Banküberweisung':'Barzahlung';
 export interface State { people: Person[]; articles: Article[]; bookings: Booking[]; payments: Payment[]; }
 export const cents = (n: number) => Number.isInteger(n) && n > 0;
 export const fullName = (p: Person) => `${p.first} ${p.last}`;
@@ -30,10 +34,15 @@ export function accountMonths(s: State, id: string) {
   }
   return Object.entries(spent).map(([month,total])=>({month,spent:total,allocated:total-(remaining[month]||0),open:remaining[month]||0})).sort((a,b)=>b.month.localeCompare(a.month));
 }
-export function recordPayment(s: State, personId: string, amount: number, actor: string) {
+export function recordPayment(s: State, personId: string, amount: number, actor: string, method: PaymentMethod = 'cash', receivedOn?: string) {
+  if (method !== 'cash' && method !== 'bank') throw Error('Bitte eine gültige Zahlungsart auswählen.');
+  const now=new Date(),today=now.toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  if(receivedOn && (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)||!Number.isFinite(Date.parse(receivedOn))||new Date(receivedOn).toISOString().slice(0,10)!==receivedOn||receivedOn>today))throw Error('Bitte ein gültiges Eingangsdatum bis einschließlich heute auswählen.');
   if (!s.people.some(p => p.id === personId)) throw Error('Person nicht gefunden.');
   if (!cents(amount) || amount > account(s, personId).open) throw Error('Der Betrag muss größer als null sein und darf den offenen Betrag nicht übersteigen.');
-  s.payments.push({ id: crypto.randomUUID(), personId, amount, actor, date: new Date().toISOString() });
+  // Historic entries use noon UTC to keep the selected calendar day in Berlin, also during DST.
+  const date=receivedOn&&receivedOn!==today?receivedOn+'T12:00:00.000Z':now.toISOString();
+  s.payments.push({ id: crypto.randomUUID(), personId, amount, actor, method, date });
 }
 export function recordBooking(s: State, personId: string, cart: Record<string, number>) {
   if (!s.people.some(p => p.id === personId)) throw Error('Bitte eine Person auswählen.');
@@ -77,7 +86,7 @@ export function seed(): State {
   for(let i=0;i<names.length;i++) {
     const personId=`p${i+1}`,spent=account(s,personId).spent;
     const amount=i%4===0?0:i%4===1?spent:Math.floor(spent*(i%4===2?0.65:0.85));
-    if(amount)s.payments.push({id:`pay${i}`,personId,amount,date:new Date(year,month,Math.min(now.getDate(),8),18).toISOString(),actor:'Demo-Kassiererin'});
+    if(amount)s.payments.push({id:`pay${i}`,personId,amount,date:new Date(year,month,Math.min(now.getDate(),8),18).toISOString(),actor:'Demo-Kassiererin',method:i%5===1?'bank':'cash'});
   }
   return s;
 }
