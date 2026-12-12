@@ -1,0 +1,16 @@
+.pin-field{font-size:26px!important;letter-spacing:10px;font-variant-numeric:tabular-nums;min-height:64px}
+.pin-help{font-size:14px;color:var(--color-text-secondary);line-height:1.6;margin-top:12px}
+.pin-person{display:flex;align-items:center;gap:16px;margin:8px 0 24px}
+.pin-person strong{font-size:20px;display:block}
+.pin-person small{display:block;font-size:14px;margin-top:6px}
+.pin-reset-option{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.6;padding:16px;background:var(--color-soft);border-radius:var(--radius-control)}
+.pin-reset-option input{width:20px;height:20px;flex-shrink:0;margin-top:2px;accent-color:var(--color-primary)}
+.pin-success-notice{display:flex;gap:12px;align-items:flex-start;padding:16px 20px;margin-bottom:24px;border-radius:var(--radius-control);background:var(--color-success-soft);color:var(--color-success);font-size:16px;line-height:1.6}
+.pin-success-notice app-icon{margin-top:4px}
+.account-locked{max-width:650px;margin:48px auto;text-align:center;padding:32px}
+.account-lock-icon{width:80px;height:80px;display:grid;place-items:center;margin:0 auto 24px;background:var(--color-blue-soft);color:var(--color-primary);border-radius:50%}
+.account-lock-icon i{font-size:32px}
+.account-locked h1{font-size:32px}
+.account-locked p{font-size:18px;color:var(--color-text-secondary);margin:16px 0 24px}
+.account-locked>div{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+@media(max-width:600px){.account-locked{padding:24px 0;margin:24px auto}.pin-person strong{font-size:18px}.pin-dialog .dialog-actions .button{font-size:16px}.public-account-actions{flex-wrap:wrap}}

@@ -3,6 +3,7 @@
 @import 'primeicons/primeicons.css';
 @import './public-account.css';
 @import './date-range.css';
+@import './pin.css';
 :root{
 --color-primary:#1A3560;--color-primary-dark:#0B1A33;--color-accent:#CDBD9C;--color-accent-dark:#76643F;--color-background:#F6F2EA;--color-surface:#FFFFFF;--color-text:#0D1A2E;--color-text-secondary:#48526A;
 --color-border:#e3ded5;--color-soft:#f0ece4;--color-blue-soft:#eef2f8;--color-success:#246146;--color-success-soft:#e9f2ec;--color-warning:#79591d;--color-warning-soft:#f5eddb;--color-error:#a22d36;--color-error-soft:#f9ecee;--color-info:#27537e;--color-info-soft:#ebf1f8;--color-sidebar-text:#d4deed;--color-sidebar-muted:#abbcd5;--color-scrim:#0b1a3366;--color-shadow:#0b1a3308;

@@ -23,6 +23,26 @@ Die fertig gebaute Anwendung liegt unter `dist/verein/browser`. Sie enthält sä
 
 Die Anmeldung ist eine sichtbare Simulation im Browser, keine Sicherheitsgrenze. Beide Demo-Rollen dürfen die Verwaltung bedienen. Nach zehn Minuten ohne Eingabe wird abgemeldet.
 
+### Persönliche Konto-PINs
+
+„Mein Verzehr & Konto“ und „Mein Konto“ in der Artikelauswahl verlangen nach der Namensauswahl einen vierstelligen PIN. Neue Mitglieder erhalten zunächst die letzten vier Ziffern ihrer SV-Mitgliedsnummer; führende Nullen bleiben erhalten. Gäste können optional eine vorhandene SV-Mitgliedsnummer angeben und erhalten denselben Start-PIN. Ohne Mitgliedsnummer legen Gäste einen eigenen vierstelligen PIN mit Wiederholung fest.
+
+Im eigenen geöffneten Konto lässt sich der PIN unter „PIN ändern“ mit bisherigem PIN und bestätigtem neuen PIN ändern. In der Verwaltung werden SV-Mitgliedsnummern bei Mitgliedern verpflichtend erfasst. Eine Änderung der Mitgliedsnummer setzt einen bereits gewählten PIN nicht automatisch zurück. Kassierer/Vorstand können ihn ausdrücklich auf die letzten vier Ziffern zurücksetzen; für Gäste ist alternativ ein neuer PIN eingebbar. Die Übernahme eines Gastes als Mitglied öffnet deshalb das Personenformular zur Ergänzung der Mitgliedsnummer und erhält einen bereits vorhandenen Gast-PIN.
+
+Fiktive Demo-Beispiele nach einem frischen Start beziehungsweise Demo-Reset:
+
+| Person | Demo-SV-Mitgliedsnummer | Start-PIN |
+|---|---|---|
+| Thomas Weber | 41001000 | 1000 |
+| Sabine Fischer | 41001001 | 1001 |
+| Lena Bergmann, Gast | keine | 6001 |
+
+Die Start-PINs gelten nur, solange sie nicht geändert oder zurückgesetzt wurden. Bestehende Demo-Personen werden unter Erhalt ihrer Buchungen und Zahlungen ergänzt. Konten ohne bekannten PIN und ohne hinterlegte Mitgliedsnummer bleiben gesperrt, bis die Verwaltung den Zugang eingerichtet hat. Es gibt keinen pauschalen PIN für solche Alt-Konten.
+
+PINs werden als gesalzene PBKDF2-SHA-256-Prüfwerte gespeichert; Klartext-PINs werden nicht persistiert. Fünf falsche Eingaben führen im Demo-Ablauf zu einer 30-sekündigen Pause. Freischaltungen bleiben ausschließlich im Arbeitsspeicher, sind an Person und PIN-Prüfwert gebunden und werden beim Verlassen der Kontoansicht verworfen. Die bestehende Inaktivitätswarnung schließt auch eine geöffnete Kontoansicht.
+
+**Grenze des Click-Dummys:** Die PIN-Abfrage demonstriert die Benutzerführung, ist keine produktive Zugriffskontrolle. Die vollständigen fiktiven Verzehrdaten liegen weiterhin im Browser und wären mit Entwicklerwerkzeugen zugänglich. Für echte personenbezogene Daten muss der Raspberry Pi den PIN prüfen und ausschließlich die jeweils autorisierten Kontodaten ausliefern. Die hier verwendete Web-Crypto-Funktion benötigt `localhost` oder HTTPS; ein späterer Tablet-Test über eine normale unverschlüsselte LAN-Adresse ist damit noch nicht vorgesehen.
+
 ## Technologien und bewusste Versionsentscheidung
 
 - Angular 21.2.27, Standalone Components und TypeScript 5.9.3
@@ -37,7 +57,8 @@ PrimeNG 22 wurde geprüft. Diese neuere Hauptversion verlangt einen Lizenzschlü
 ## Projektstruktur
 
 - `src/app/kiosk.ts` und `.html`: Personenauswahl, Gastanlage, Artikel und Mengen, Buchung, Erfolg und Inaktivität
-- `src/app/public-account.ts` und `.html`: öffentliche Kontoübersicht für Mitglieder und Gäste, Monatsaufteilung und filterbarer Verlauf
+- `src/app/public-account.ts` und `.html`: persönliche Kontoübersicht für Mitglieder und Gäste, PIN-Änderung, Monatsaufteilung und filterbarer Verlauf
+- `src/app/pin.ts` und `account-access.service.ts`: PIN-Regeln, gehashte Prüfwerte, Demo-Zugangsfreigabe, Altbestands-Ergänzung und Fehlversuchspause
 - `src/app/admin.ts` und `.html`: Verwaltung, Konten, Zahlungen, Berichtigungen, Auswertungen und Demo-Einstellungen
 - `src/app/domain.ts`: Typen, konsistente Beispieldaten, Berechnungen und Buchungsregeln
 - `src/app/mock.service.ts`: lokaler Mock-Service mit Browser-Speicherung und Rücksetzen
@@ -68,9 +89,9 @@ Ergänzt um semantische Erfolgs-, Warn-, Fehler- und Informationsfarben und Farb
 ## Interaktive Funktionen
 
 - Alphabetische Personenwahl, Suche und Filter für Mitglieder/Gäste, keine Kontostände auf den Start-Namenskacheln
-- Öffentliche, rein lesende Kontoansicht ohne Anmeldung für Mitglieder und Gäste: auf der Startseite „Mein Verzehr & Konto“ wählen und den eigenen Namen auswählen. Alternativ aus der Artikelauswahl über „Mein Konto“ aufrufen. Auf den Namenskacheln werden keine Salden angezeigt.
+- Persönliche, rein lesende Kontoansicht mit PIN-Abfrage für Mitglieder und Gäste: auf der Startseite „Mein Verzehr & Konto“ wählen, den eigenen Namen auswählen und den PIN eingeben. Alternativ aus der Artikelauswahl über „Mein Konto“ aufrufen. Vor erfolgreicher PIN-Prüfung werden keine Kontodetails gerendert.
 - Kontogesamtstand mit Verzehr, erhaltenen Barzahlungen, offenem Betrag und Rest aus Vormonaten; monatliche Aufteilung sowie filterbarer Verlauf mit Einzelpositionen, Zahlungsdaten und Korrekturen. „Davon bezahlt“ pro Monat bezeichnet die Verrechnung auf die ältesten Forderungen, nicht den tatsächlichen Zahlungseingangsmonat.
-- Die öffentliche Ansicht bietet keine Zahlungs- oder Bearbeitungsaktionen. Nach Inaktivität erfolgt eine Rückfrage und die Rückkehr zur Personenauswahl. Eine noch ungebuchte Artikelauswahl bleibt beim Wechsel zu „Mein Konto“ und zurück erhalten.
+- Die persönliche Ansicht bietet keine Zahlungs- oder Buchungskorrekturaktionen, aber eine eigene PIN-Änderung. Nach Inaktivität erfolgt eine Rückfrage und die Rückkehr zur Personenauswahl. Eine noch ungebuchte Artikelauswahl bleibt beim Wechsel zu „Mein Konto“ und zurück erhalten; jeder erneute Kontoaufruf fragt den PIN ab.
 - Spontane Gastanlage mit Pflichtfeldern und Dublettenhinweis
 - Artikelkacheln mit lokal gerenderten Illustrationen und Plus/Minus, Mengenanzeige und Auswahlübersicht
 - Hochformat: fixierter Buchungsabschluss und aufklappbare Auswahl

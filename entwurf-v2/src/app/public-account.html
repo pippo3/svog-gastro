@@ -1,8 +1,10 @@
-<section class="public-account" aria-label="Öffentliche Kontoübersicht">
+@if(access.canView(person().id)){
+<section class="public-account" aria-label="Persönliche Kontoübersicht">
   <header class="public-account-header">
     <div class="selected-identity"><span class="initials" [class.guest]="person().kind==='guest'">{{person().first[0]}}{{person().last[0]}}</span><div><small>{{person().kind==='guest'?'Gast':'Mitglied'}} · Verzehr & Konto</small><h1>{{name(person())}}</h1></div></div>
-    <div class="public-account-actions"><button class="button outline" (click)="back.emit()"><app-icon name="users"/> Person wechseln</button><button class="button primary" (click)="order.emit()"><app-icon name="plus"/> Verzehr eintragen</button></div>
+    <div class="public-account-actions"><button class="button outline" (click)="openPinChange()"><app-icon name="key"/> PIN ändern</button><button class="button outline" (click)="back.emit()"><app-icon name="users"/> Person wechseln</button><button class="button primary" (click)="order.emit()"><app-icon name="plus"/> Verzehr eintragen</button></div>
   </header>
+  @if(pinNotice()){<p class="pin-success-notice" role="status"><app-icon name="check-circle"/> {{pinNotice()}}</p>}
   <div class="public-status" [class.settled]="summary().open===0" role="status"><app-icon [name]="summary().open===0?'check-circle':'info-circle'"/><div><strong>{{summary().open===0?'Alles ausgeglichen.':'Dein aktueller Stand'}}</strong><p>@if(summary().open===0){Aktuell ist kein Betrag offen.}@else{Noch {{money(summary().open)}} offen – davon {{money(previous())}} aus Vormonaten.}</p></div><span>Alle Monate berücksichtigt</span></div>
   <section class="public-account-metrics" aria-label="Kontostand">
     <article><span><app-icon name="receipt"/> Verzehr gesamt</span><strong>{{money(summary().spent)}}</strong><small>Alle gültigen Verzehrbuchungen</small></article>
@@ -18,3 +20,6 @@
   </section>
   <footer class="public-account-footer"><p><app-icon name="info-circle"/> Zahlungen und Korrekturen erfasst die Kassiererin. Bei Fragen zu deinem Konto sprich sie bitte an.</p><button class="button outline" (click)="back.emit()">Fertig – zur Personenauswahl <app-icon name="arrow-right"/></button></footer>
 </section>
+
+<p-dialog header="Persönlichen PIN ändern" [visible]="pinChange" (visibleChange)="!$event && !pinBusy && closePinChange()" [modal]="true" [closable]="!pinBusy" [closeOnEscape]="!pinBusy" [draggable]="false" [style]="{width:'520px'}" [breakpoints]="{'600px':'94vw'}" styleClass="kiosk-dialog"><p class="dialog-intro">Für {{name(person())}}. Deinen neuen PIN brauchst du beim nächsten Öffnen deines Kontos.</p><form (ngSubmit)="savePin()" novalidate><label for="old-pin">Bisheriger PIN</label><input id="old-pin" name="oldPin" class="field pin-field" type="password" inputmode="numeric" maxlength="4" [(ngModel)]="oldPin" autocomplete="off" [disabled]="pinBusy"><label for="new-pin">Neuer PIN</label><input id="new-pin" name="newPin" class="field pin-field" type="password" inputmode="numeric" maxlength="4" [(ngModel)]="newPin" autocomplete="new-password" [disabled]="pinBusy"><label for="new-pin-confirm">Neuen PIN wiederholen</label><input id="new-pin-confirm" name="newPinConfirmation" class="field pin-field" type="password" inputmode="numeric" maxlength="4" [(ngModel)]="newPinConfirmation" autocomplete="new-password" [disabled]="pinBusy">@if(pinError){<p class="error" role="alert">{{pinError}}</p>}<div class="dialog-actions"><button class="button outline" type="button" (click)="closePinChange()" [disabled]="pinBusy">Abbrechen</button><button class="button primary" [disabled]="pinBusy">{{pinBusy?'Wird geändert …':'PIN speichern'}}</button></div></form></p-dialog>
+}

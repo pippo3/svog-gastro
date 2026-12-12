@@ -7,9 +7,12 @@ import { MockService } from './mock.service';
 import { Person, Article, Booking, fullName, bookingSum, account, outstandingMonths, recordPayment, correctBooking } from './domain';
 import { IconComponent } from './ui';
 import { DateRange, PeriodPreset, dayKey, withinRange, presetRange, previousRange, previousYearRange, rangeError, rangeLabel, rangeBuckets } from './date-range';
+import { AccountAccessService } from './account-access.service';
+import { createPinCredential, isPinCredential, memberInitialPin, normalizeMemberNumber, validPin } from './pin';
 @Component({selector:'app-admin',standalone:true,imports:[FormsModule,TableModule,DialogModule,ChartModule,IconComponent],templateUrl:'./admin.html'})
 export class AdminComponent implements OnDestroy {
  store=inject(MockService);readOnly=input(false);actor=input('Demo-Kassiererin');exit=output();logout=output();online=output();
+ access=inject(AccountAccessService);memberNumber='';personPin='';personPinConfirmation='';resetPersonPin=false;personBusy=false;private personRequest=0;
  page=signal('dashboard');collapsed=false;query='';status='all';period=signal<PeriodPreset>('month');category=signal('Alle');toast=signal('');private toastTimer:ReturnType<typeof setTimeout>|undefined;
  range=signal<DateRange>(presetRange('month'));comparison=signal<DateRange|null>(null);
  startDate=this.range().start;endDate=this.range().end;compareMode:'none'|'previous'|'year'|'custom'='none';compareStart='';compareEnd='';rangeErrorMessage='';
@@ -96,12 +99,35 @@ export class AdminComponent implements OnDestroy {
  personMonths(){return this.selectedPerson?Object.entries(outstandingMonths(this.store.state(),this.selectedPerson.id)).filter(([,n])=>n>0):[];}
  notify(message:string){this.toast.set(message);clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>this.toast.set(''),4000);}
  guarded(fn:()=>void){if(this.readOnly())return;try{fn();}catch(e){this.error=(e as Error).message;}}
- openPerson(kind:'member'|'guest',person?:Person){if(this.readOnly())return;this.error='';this.dialog='person';this.editId=person?.id||'';this.first=person?.first||'';this.last=person?.last||'';this.personKind=kind;}
- savePerson(){this.guarded(()=>{const first=this.first.trim(),last=this.last.trim();if(!first||!last)throw Error('Bitte Vorname und Nachname eingeben.');if(this.store.state().people.some(p=>p.id!==this.editId&&fullName(p).toLocaleLowerCase('de')===`${first} ${last}`.toLocaleLowerCase('de')))throw Error('Es gibt bereits eine Person mit diesem Namen.');this.store.change(s=>{const old=s.people.find(p=>p.id===this.editId);if(old)Object.assign(old,{first,last,kind:this.personKind});else s.people.push({id:crypto.randomUUID(),first,last,kind:this.personKind});});this.dialog='';this.notify('Person gespeichert.');});}
+ openPerson(kind:'member'|'guest',person?:Person){if(this.readOnly())return;this.personRequest++;this.error='';this.dialog='person';this.editId=person?.id||'';this.first=person?.first||'';this.last=person?.last||'';this.personKind=kind;this.memberNumber=person?.memberNumber||'';this.personPin='';this.personPinConfirmation='';this.resetPersonPin=false;this.personBusy=false;}
+ initialPinPreview(){try{return memberInitialPin(this.memberNumber);}catch{return '—';}}
+ async savePerson(){
+  if(this.readOnly()||this.personBusy)return;this.error='';const request=this.personRequest,id=this.editId,kind=this.personKind,first=this.first.trim(),last=this.last.trim();
+  if(!first||!last){this.error='Bitte Vorname und Nachname eingeben.';return;}
+  if(this.store.state().people.some(p=>p.id!==id&&fullName(p).toLocaleLowerCase('de')===`${first} ${last}`.toLocaleLowerCase('de'))){this.error='Es gibt bereits eine Person mit diesem Namen.';return;}
+  this.personBusy=true;
+  try{
+    await this.access.prepared();const previous=this.store.state().people.find(p=>p.id===id);
+    const number=kind==='member'||this.memberNumber.trim()?normalizeMemberNumber(this.memberNumber):undefined;
+    if(number&&this.store.state().people.some(p=>p.id!==id&&p.memberNumber===number))throw Error('Diese SV-Mitgliedsnummer ist bereits vergeben.');
+    let credential=previous?.pinCredential;
+    if(kind==='member'&&(!isPinCredential(credential)||this.resetPersonPin))credential=await createPinCredential(memberInitialPin(number!));
+    if(kind==='guest'&&!isPinCredential(credential)&&number&&!this.personPin)credential=await createPinCredential(memberInitialPin(number));
+    if(kind==='guest'&&(this.personPin||!isPinCredential(credential))){
+      if(!validPin(this.personPin))throw Error('Bitte einen Gast-PIN mit genau vier Ziffern festlegen.');
+      if(this.personPin!==this.personPinConfirmation)throw Error('Die beiden PIN-Eingaben stimmen nicht überein.');
+      credential=await createPinCredential(this.personPin);
+    }
+    if(request!==this.personRequest||this.dialog!=='person')return;
+    this.store.change(s=>{const old=s.people.find(p=>p.id===id);const fields={first,last,kind,memberNumber:number,pinCredential:credential};if(old)Object.assign(old,fields);else s.people.push({id:crypto.randomUUID(),...fields});});
+    this.personPin='';this.personPinConfirmation='';this.dialog='';this.notify('Person und PIN-Zugang gespeichert.');
+  }catch(error){if(request===this.personRequest)this.error=(error as Error).message;}
+  finally{if(request===this.personRequest)this.personBusy=false;}
+ }
  openArticle(a?:Article){if(this.readOnly())return;this.dialog='article';this.error='';this.editId=a?.id||'';this.articleName=a?.name||'';this.articleSize=a?.size||'';this.articleCategory=a?.category||'Alkoholfrei';this.price=a?a.price/100:null;}
  saveArticle(){this.guarded(()=>{if(!this.articleName.trim()||this.price===null||!Number.isFinite(this.price)||this.price<=0||this.price>999.99)throw Error('Bitte Artikelname und einen Preis zwischen 0,01 € und 999,99 € eingeben.');const entry={name:this.articleName.trim(),size:this.articleSize.trim(),category:this.articleCategory,price:Math.round(this.price*100)};this.store.change(s=>{const old=s.articles.find(a=>a.id===this.editId);if(old)Object.assign(old,entry);else s.articles.push({...entry,id:crypto.randomUUID(),active:true,art:entry.category==='Speisen'?'sandwich':'water'});});this.dialog='';this.notify('Artikel gespeichert. Bisherige Buchungspreise bleiben erhalten.');});}
  toggle(a:Article){this.guarded(()=>{this.store.change(s=>{s.articles.find(x=>x.id===a.id)!.active=!a.active;});this.notify(a.active?'Artikel deaktiviert.':'Artikel aktiviert.');});}
- promote(p:Person){this.guarded(()=>{this.store.change(s=>s.people.find(x=>x.id===p.id)!.kind='member');this.notify('Gast als Mitglied übernommen. Das Konto bleibt erhalten.');});}
+ promote(p:Person){this.openPerson('member',p);}
  detail(p:Person){this.selectedPerson=p;this.dialog='detail';this.error='';}
  openPayment(p?:Person){if(this.readOnly())return;this.dialog='payment';this.error='';this.payPerson=p?.id||'';this.amount=p?account(this.store.state(),p.id).open/100:null;}
  paymentOpen(){return this.payPerson?account(this.store.state(),this.payPerson).open:0;}

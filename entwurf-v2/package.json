@@ -6,7 +6,7 @@
                     "start":  "ng serve --host 127.0.0.1 --port 4200",
                     "build":  "ng build",
                     "preview":  "node server.cjs",
-                    "test:domain":  "node --experimental-strip-types --test tests/domain.test.ts tests/date-range.test.ts"
+                    "test:domain":  "node --experimental-strip-types --test tests/domain.test.ts tests/date-range.test.ts tests/pin.test.ts"
                 },
     "dependencies":  {
                          "@angular/common":  "21.2.27",

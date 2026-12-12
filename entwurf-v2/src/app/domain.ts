@@ -1,4 +1,5 @@
-export interface Person { id: string; first: string; last: string; kind: 'member' | 'guest'; }
+import type { PinCredential } from './pin';
+export interface Person { id: string; first: string; last: string; kind: 'member' | 'guest'; memberNumber?: string; pinCredential?: PinCredential; }
 export interface Article { id: string; name: string; size: string; category: string; price: number; active: boolean; art: string; }
 export interface Line { articleId: string; name: string; size: string; price: number; quantity: number; category: string; }
 export interface Booking { id: string; personId: string; date: string; lines: Line[]; status: 'posted' | 'cancelled'; note: string; replaces?: string; cancelledAt?: string; }
@@ -61,7 +62,7 @@ export function seed(): State {
   const articles: Article[] = [
     ['Kaffee','Tasse','Heißgetränke',100,'coffee'],['Tee','Tasse','Heißgetränke',100,'tea'],['Cola','0,33 l','Alkoholfrei',150,'cola'],['Fanta','0,33 l','Alkoholfrei',150,'orange'],['Sprite','0,33 l','Alkoholfrei',150,'lemon'],['Mineralwasser','0,5 l','Alkoholfrei',100,'water'],['Apfelschorle','0,5 l','Alkoholfrei',180,'apple'],['Flaschenbier','0,33 l','Bier',150,'beer'],['Radler','0,33 l','Bier',150,'radler'],['Alkoholfreies Bier','0,33 l','Bier',150,'zero'],['Hefeweizen','0,5 l','Bier',250,'wheat'],['Glühwein','Becher','Sonstiges',200,'wine'],['Kuchen','Stück','Speisen',120,'cake'],['Belegtes Brötchen','Ganz','Speisen',180,'sandwich'],['Belegtes Brötchen','Halb','Speisen',120,'half'],['Brezel','Stück','Speisen',150,'pretzel'],['Schokoriegel','Stück','Speisen',100,'chocolate']
   ].map((a,i)=>({id:`a${i+1}`,name:a[0] as string,size:a[1] as string,category:a[2] as string,price:a[3] as number,art:a[4] as string,active:true}));
-  const s: State = {people:names.map(([first,last],i)=>({id:`p${i+1}`,first,last,kind:i<25?'member':'guest'})),articles,bookings:[],payments:[]};
+  const s: State = {people:names.map(([first,last],i)=>({id:`p${i+1}`,first,last,kind:i<25?'member':'guest',...(i<25?{memberNumber:String(41001000+i)}:{})})),articles,bookings:[],payments:[]};
   const now = new Date(); const year=now.getFullYear(), month=now.getMonth();
   for(let m=5;m>=0;m--) for(let i=0;i<names.length;i++) for(let visit=0;visit<3;visit++) {
     const day=m===0?Math.min(now.getDate(),1+visit*4):4+visit*8;
