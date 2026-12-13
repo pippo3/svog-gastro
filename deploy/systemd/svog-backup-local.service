@@ -1,0 +1,8 @@
+[Unit]
+Description=SVOG coherent hourly local backup
+After=svog.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/svog/scripts/backup.sh local
+UMask=0077

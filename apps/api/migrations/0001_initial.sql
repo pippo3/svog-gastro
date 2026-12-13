@@ -1,0 +1,14 @@
+﻿CREATE TABLE people(id TEXT PRIMARY KEY,first TEXT NOT NULL,last TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('member','guest')),member_number TEXT UNIQUE,pin_hash TEXT) STRICT;
+CREATE TABLE articles(id TEXT PRIMARY KEY,name TEXT NOT NULL,size TEXT NOT NULL,category TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),active INTEGER NOT NULL,art TEXT NOT NULL) STRICT;
+CREATE TABLE bookings(id TEXT PRIMARY KEY,person_id TEXT NOT NULL REFERENCES people(id),date TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('posted','cancelled')),note TEXT NOT NULL,replaces TEXT REFERENCES bookings(id),cancelled_at TEXT) STRICT;
+CREATE TABLE booking_lines(booking_id TEXT NOT NULL REFERENCES bookings(id),position INTEGER NOT NULL,article_id TEXT NOT NULL REFERENCES articles(id),name TEXT NOT NULL,size TEXT NOT NULL,category TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0),quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 99),PRIMARY KEY(booking_id,position)) STRICT;
+CREATE TABLE users(id TEXT PRIMARY KEY,username TEXT NOT NULL UNIQUE,display_name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('cashier','board','viewer')),password_hash TEXT NOT NULL) STRICT;
+CREATE TABLE payments(id TEXT PRIMARY KEY,person_id TEXT NOT NULL REFERENCES people(id),date TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount>0),actor TEXT NOT NULL,method TEXT NOT NULL CHECK(method IN ('cash','bank'))) STRICT;
+CREATE TABLE reversals(id TEXT PRIMARY KEY,payment_id TEXT NOT NULL UNIQUE REFERENCES payments(id),at TEXT NOT NULL,actor TEXT NOT NULL,note TEXT NOT NULL) STRICT;
+CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,kind TEXT NOT NULL,subject TEXT NOT NULL,csrf TEXT NOT NULL,expires INTEGER NOT NULL,last_seen INTEGER NOT NULL) STRICT;
+CREATE TABLE auth_limits(key TEXT PRIMARY KEY,failures INTEGER NOT NULL,blocked_until INTEGER NOT NULL,window_start INTEGER NOT NULL) STRICT;
+CREATE TABLE audit(id TEXT PRIMARY KEY,at TEXT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,entity_id TEXT NOT NULL,reason TEXT) STRICT;
+CREATE TABLE idempotency(key TEXT PRIMARY KEY,scope TEXT NOT NULL,fingerprint TEXT NOT NULL,response TEXT NOT NULL,created_at TEXT NOT NULL) STRICT;
+CREATE INDEX bookings_person ON bookings(person_id,date);
+CREATE INDEX payments_person ON payments(person_id,date);
+CREATE INDEX sessions_subject ON sessions(kind,subject);

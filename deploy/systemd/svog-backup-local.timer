@@ -1,0 +1,11 @@
+[Unit]
+Description=SVOG hourly backup (retain 48 hours)
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+Unit=svog-backup-local.service
+
+[Install]
+WantedBy=timers.target

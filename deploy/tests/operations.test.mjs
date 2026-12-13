@@ -1,0 +1,179 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const bash = process.env.BASH_BINARY || 'bash';
+const common = resolve(root, 'deploy/scripts/common.sh').replaceAll('\\', '/');
+function run(body) {
+  return spawnSync(bash, ['-c', `source '${common}'; ${body}`], { encoding: 'utf8' });
+}
+test('all deployment scripts parse as Bash', () => {
+  for (const name of readdirSync(join(root, 'deploy/scripts')).filter(n => n.endsWith('.sh'))) {
+    const r = spawnSync(bash, ['-n', join(root, 'deploy/scripts', name)], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `${name}: ${r.stderr || r.error}`);
+  }
+});
+test('missing mount fails closed without querying another path', () => {
+  const r = run('mountpoint() { return 1; }; findmnt() { echo UNSAFE >&2; return 0; }; check_sd');
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /not mounted/);
+  assert.doesNotMatch(r.stderr, /UNSAFE/);
+});
+test('wrong SD UUID and filesystem are rejected', () => {
+  for (const fake of ['echo wrong-uuid', 'if [[ $* == *UUID* ]]; then echo 8f671b75-fe88-46a8-94dc-9fe751a9ef45; else echo vfat; fi']) {
+    const r = run(`mountpoint() { return 0; }; findmnt() { ${fake}; }; check_sd`);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /UUID\/filesystem/);
+  }
+});
+test('approved mounted ext4 UUID is accepted', () => {
+  const r = run('mountpoint() { return 0; }; findmnt() { if [[ $* == *UUID* ]]; then echo 8f671b75-fe88-46a8-94dc-9fe751a9ef45; else echo ext4; fi; }; check_sd');
+  assert.equal(r.status, 0, r.stderr);
+});
+test('literal configuration validates paths and does not execute substitutions', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svog-ops-'));
+  const file = join(dir, 'config.env').replaceAll('\\', '/');
+  const good = readFileSync(join(root, 'deploy/config.example.env'), 'utf8');
+  try {
+    writeFileSync(file, good);
+    assert.equal(run(`parse_config '${file}'`).status, 0);
+    for (const bad of [good.replace('/var/lib/svog/database/svog.db', '/tmp/other.db'), good.replace('/etc/svog/idempotency.key', '/tmp/other.key'), good.replace('SVOG_PORT=8080', 'SVOG_PORT=8000'), good + '\nSVOG_SYNC_URL=http://example.invalid\n', good + '\nEVIL=$(touch /tmp/svog-never-create)\n', good + '\nSVOG_PORT="8080"\n']) {
+      writeFileSync(file, bad);
+      const r = run(`parse_config '${file}'`);
+      assert.notEqual(r.status, 0, `Accepted bad config: ${bad}`);
+    }
+    writeFileSync(file, good + '\nSVOG_SYNC_TOKEN=$(false)\n');
+    assert.equal(run(`parse_config '${file}'; [[ $SVOG_SYNC_TOKEN == '$'\'(false)' ]]`).status, 0, 'Literal value unexpectedly evaluated');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('key provisioning generates once, protects permissions and never prints or rotates it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svog-key-'));
+  const path = dir.replaceAll('\\', '/');
+  const key = `${path}/idempotency.key`;
+  const wrapper = `/usr/local/bin/node() { node "$@"; }; chown() { printf '%s\\n' "$*" >> '${path}/permissions'; }; chmod() { printf '%s\\n' "$*" >> '${path}/permissions'; command chmod "$@"; };`;
+  try {
+    const first = run(`${wrapper} ensure_idempotency_key '${key}'`);
+    assert.equal(first.status, 0, first.stderr);
+    const original = readFileSync(key, 'utf8');
+    assert.match(original, /^[a-f0-9]{64}\n$/);
+    assert.doesNotMatch(first.stdout + first.stderr, new RegExp(original.trim()));
+    const second = run(`${wrapper} ensure_idempotency_key '${key}'`);
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(readFileSync(key, 'utf8'), original);
+    assert.match(readFileSync(join(dir, 'permissions'), 'utf8'), /root:svog .*idempotency\.key\n0640 .*idempotency\.key/);
+    if (process.platform !== 'win32') assert.equal(statSync(key).mode & 0o777, 0o640);
+    assert.equal(second.stdout, '');
+    writeFileSync(key, 'short-insecure-key');
+    assert.notEqual(run(`${wrapper} ensure_idempotency_key '${key}'`).status, 0);
+    assert.equal(readFileSync(key, 'utf8'), 'short-insecure-key', 'Invalid existing key was silently rotated');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('backup bundle requires the key and its checksum before database validation', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svog-key-backup-'));
+  const path = dir.replaceAll('\\', '/');
+  mkdirSync(join(dir, 'database'));
+  mkdirSync(join(dir, 'config'));
+  const files = ['database/svog.db', 'metadata.json', 'config/svog.env', 'config/idempotency.key'];
+  try {
+    writeFileSync(join(dir, files[0]), 'sqlite fixture: SQL checks mocked separately');
+    writeFileSync(join(dir, files[1]), JSON.stringify({ release: 'a'.repeat(40) }));
+    writeFileSync(join(dir, files[2]), readFileSync(join(root, 'deploy/config.example.env')));
+    writeFileSync(join(dir, files[3]), 'a'.repeat(64) + '\n');
+    const manifest = files.map(file => `${createHash('sha256').update(readFileSync(join(dir, file))).digest('hex')}  ${file}\n`).join('');
+    writeFileSync(join(dir, 'SHA256SUMS'), manifest);
+    const invocation = `/usr/local/bin/node() { node "$@"; }; sqlite3() { if [[ $* == *integrity_check* ]]; then echo ok; fi; }; verify_bundle '${path}'`;
+    assert.equal(run(invocation).status, 0);
+    writeFileSync(join(dir, 'SHA256SUMS'), manifest.split('\n').filter(line => !line.endsWith('config/idempotency.key')).join('\n'));
+    const missingChecksum = run(invocation);
+    assert.notEqual(missingChecksum.status, 0);
+    assert.match(missingChecksum.stderr, /incomplete checksum manifest/);
+    writeFileSync(join(dir, 'SHA256SUMS'), manifest);
+    writeFileSync(join(dir, files[3]), 'b'.repeat(64) + '\n');
+    assert.notEqual(run(invocation).status, 0, 'Tampered key passed checksum validation');
+    rmSync(join(dir, files[3]));
+    assert.match(run(invocation).stderr, /database\/config\/key required/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('unsafe release reference fails before Git/build or data changes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svog-ref-'));
+  mkdirSync(join(dir, '.git'));
+  try {
+    const r = run(`stage_release '${dir.replaceAll('\\', '/')}' main`);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /full commit SHA/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('SMART critical warning, exhausted spare and media errors block production', () => {
+  const good = { smart_status: { passed: true }, nvme_smart_health_information_log: { critical_warning: 0, available_spare: 100, available_spare_threshold: 10, media_errors: 0 } };
+  for (const [report, expected] of [
+    [good, 0],
+    [{ ...good, smart_status: { passed: false } }, 1],
+    [{ ...good, nvme_smart_health_information_log: { ...good.nvme_smart_health_information_log, critical_warning: 1 } }, 1],
+    [{ ...good, nvme_smart_health_information_log: { ...good.nvme_smart_health_information_log, available_spare: 5 } }, 1],
+    [{ ...good, nvme_smart_health_information_log: { ...good.nvme_smart_health_information_log, media_errors: 2 } }, 1],
+  ]) {
+    const r = run(`/usr/local/bin/node() { node "$@"; }; smartctl() { printf '%s' '${JSON.stringify(report)}'; }; check_storage`);
+    assert.equal(r.status, expected, r.stderr);
+  }
+  assert.notEqual(run('smartctl() { return 8; }; check_storage').status, 0);
+});
+test('failed service stop prevents proceeding with data work', () => {
+  const r = run('systemctl() { if [[ $1 == stop ]]; then return 3; else return 0; fi; }; pause_service; echo UNSAFE');
+  assert.notEqual(r.status, 0);
+  assert.doesNotMatch(r.stdout, /UNSAFE/);
+});
+test('update failure restores matching old code and database before resuming LAN service', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svog-rollback-'));
+  const path = dir.replaceAll('\\', '/');
+  const old = '/opt/svog/releases/' + 'a'.repeat(40);
+  const next = '/opt/svog/releases/' + 'b'.repeat(40);
+  const fixture = `set -Eeuo pipefail
+APP=/fake/app
+LOCAL_BACKUPS='${path}'
+log() { printf '%s\\n' "$*" >> '${path}/log'; }
+require_root() { :; }; check_runtime() { :; }; check_storage() { :; }; load_config() { :; }; lock_operations() { :; }
+die() { echo "$*" >&2; exit 1; }
+readlink() { echo '${old}'; }
+stage_release() { NEW_RELEASE='${next}'; log stage; }
+pause_service() { log pause; }
+make_backup() { log backup; [[ $SCENARIO != backup ]]; }
+activate_release() { log "activate $1"; }
+app_cli() { log "cli $*"; if [[ $1 == migrate && $SCENARIO == migrate ]]; then return 1; fi; }
+probe_release() { log probe; [[ $SCENARIO != probe ]]; }
+remove_probe() { log remove-probe; }
+resume_service() { log resume; }
+systemctl() { log "systemctl $*"; }
+`;
+  try {
+    writeFileSync(join(dir, 'fixture.sh'), fixture);
+    const update = readFileSync(join(root, 'deploy/scripts/update.sh'), 'utf8').replace(/^source .*$/m, `source '${path}/fixture.sh'`);
+    writeFileSync(join(dir, 'update.sh'), update);
+    for (const scenario of ['backup', 'migrate', 'probe']) {
+      writeFileSync(join(dir, 'log'), '');
+      const r = spawnSync(bash, [join(dir, 'update.sh'), '/source', 'c'.repeat(40)], { encoding: 'utf8', env: { ...process.env, SCENARIO: scenario } });
+      assert.notEqual(r.status, 0, `Unexpected successful ${scenario} fixture`);
+      const log = readFileSync(join(dir, 'log'), 'utf8');
+      assert.match(log, /pause\nbackup\n/);
+      assert.match(log, /systemctl stop svog.service/);
+      if (scenario === 'backup') assert.doesNotMatch(log, /cli restore|cli migrate|activate/);
+      else {
+        assert.ok(log.indexOf(`activate ${old}`) < log.indexOf('cli restore --backup'));
+        assert.ok(log.indexOf('cli restore --backup') < log.indexOf('resume'));
+      }
+      assert.match(log, /resume\n$/);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('systemd scheduling catches missed runs and app is unprivileged', () => {
+  const unit = readFileSync(join(root, 'deploy/systemd/svog.service'), 'utf8');
+  assert.match(unit, /^User=svog$/m);
+  assert.match(unit, /^EnvironmentFile=\/etc\/svog\/svog.env$/m);
+  assert.match(unit, /^ExecStartPre=\+\/opt\/svog\/scripts\/check-storage.sh$/m);
+  for (const mode of ['local', 'sd']) assert.match(readFileSync(join(root, `deploy/systemd/svog-backup-${mode}.timer`), 'utf8'), /^Persistent=true$/m);
+});
