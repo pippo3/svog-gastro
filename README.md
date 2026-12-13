@@ -2,7 +2,7 @@
 
 Digitale Getränke- und Speisenverwaltung für den SV OG Kaufungen 1951 e.V.
 
-**Release-Kandidat:** Anwendung mit serverseitiger Datenhaltung, geschützten Konten und Betriebswerkzeugen umgesetzt. Lokale Abnahme: [Prüfprotokoll](docs/RELEASE-CHECKS.md). Die Hardwareabnahme und Einrichtung am Raspberry stehen noch aus; die vorhandene kritische SMART-Warnung blockiert den Produktivstart.
+**Release-Kandidat:** Anwendung mit serverseitiger Datenhaltung, geschützten Konten und Betriebswerkzeugen umgesetzt. Lokale Abnahme: [Prüfprotokoll](docs/RELEASE-CHECKS.md). Die Hardwareabnahme und Einrichtung am Raspberry stehen noch aus; die vorhandene kritische SMART-Warnung wird nur aufgrund der ausdrücklichen, laufwerksgebundenen Betreiberfreigabe vom 13.12.2026 zugelassen.
 
 ## Struktur
 
@@ -38,7 +38,7 @@ Repository: https://github.com/pippo3/svog-gastro.git
 
 Die Installation folgt [ARCHITECTURE.md](ARCHITECTURE.md) und der [Betriebsanleitung](docs/operations/README.md). Der lokale Zugriff erfolgt entsprechend der Betreiberentscheidung per HTTP. Vereinsdaten werden zentral auf dem Pi gespeichert; ein Internetzugang ist für den lokalen Betrieb nicht erforderlich.
 
-Die aktuell geprüfte NVMe-Systemplatte meldet eine kritische SMART-Warnung. Vor einer produktiven Inbetriebnahme ist ein zuverlässiger Systemdatenträger erforderlich. Dieser Code wird in diesem Arbeitsschritt nicht auf dem Pi ausgerollt.
+Die aktuell geprüfte NVMe-Systemplatte meldet eine kritische SMART-Warnung. Christian hat den Betrieb auf genau diesem Laufwerk am 13.12.2026 ausdrücklich freigegeben. Eine root-geschützte Ausnahme bindet diese Freigabe an Host, Seriennummer und SMART-Baseline; der Watchdog stoppt die Anwendung bei einer Verschlechterung.
 
 ## Daten und Geheimnisse
 

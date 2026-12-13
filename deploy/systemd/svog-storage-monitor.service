@@ -1,0 +1,7 @@
+[Unit]
+Description=SVOG storage health watchdog
+
+[Service]
+Type=oneshot
+ExecStart=/opt/svog/scripts/monitor-storage.sh
+UMask=0077

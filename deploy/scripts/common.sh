@@ -65,11 +65,13 @@ check_sd() {
 }
 check_storage() {
   command -v smartctl >/dev/null || die 'Install smartmontools before production installation/update.'
-  local report
+  local report result=0
   report=$(mktemp)
-  if ! smartctl -a -j /dev/nvme0 > "$report"; then rm -f -- "$report"; die 'NVMe SMART check failed. Inspect/replace storage.'; fi
-  if ! /usr/local/bin/node -e 'const fs=require("fs");const s=JSON.parse(fs.readFileSync(process.argv[1]));const n=s.nvme_smart_health_information_log;if(s.smart_status?.passed!==true||!n||["critical_warning","available_spare","available_spare_threshold","media_errors"].some(k=>!Number.isFinite(n[k]))||n.critical_warning!==0||n.available_spare<n.available_spare_threshold||n.media_errors>0)process.exit(1)' "$report"; then
-    rm -f -- "$report"; die 'Critical NVMe SMART warning: production installation/update blocked. Replace SSD.'
+  smartctl -a -j /dev/nvme0 > "$report" || result=$?
+  # smartctl bit 3 reports failing health; all command/read/self-test errors remain fatal.
+  if (( result != 0 && result != 8 )); then rm -f -- "$report"; die 'NVMe SMART command/read failed. Inspect storage.'; fi
+  if ! /usr/local/bin/node "$(dirname "${BASH_SOURCE[0]}")/storage-health.mjs" "$report"; then
+    rm -f -- "$report"; die 'Critical NVMe SMART warning: no matching authorization or worsened health. Installation/start blocked.'
   fi
   rm -f -- "$report"
 }

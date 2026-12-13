@@ -9,4 +9,4 @@
 - HTTP im vertrauenswürdigen lokalen Netz ist Betreiberentscheidung. Optionale ausgehende Synchronisation immer HTTPS.
 - Bei Änderungen Build und betroffene Tests ausführen; für finanzielle/Zugriffsänderungen Integrationstests ergänzen.
 - Shellskripte mit LF speichern und Betriebsregeln inklusive UUID-Mountprüfung und Restore testen.
-- Keine Produktivfreigabe auf einem Datenträger mit kritischer SMART-Warnung.
+- Standardmäßig keine Produktivfreigabe auf einem Datenträger mit kritischer SMART-Warnung. Eine ausdrückliche Betreiberfreigabe darf ausschließlich als root-geschützte, host- und seriennummergebundene Ausnahme mit festgelegter SMART-Baseline umgesetzt werden; Verschlechterungen bleiben gesperrt. Christian hat am 13.12.2026 diese Ausnahme für den vorbereiteten Raspberry ausdrücklich erteilt.

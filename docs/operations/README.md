@@ -1,6 +1,6 @@
 # Betrieb auf dem Raspberry Pi
 
-Diese Anleitung führt keine Arbeiten auf dem Pi aus. Vor einem produktiven Start muss die vorhandene NVMe ersetzt werden: gemeldet wurden **SMART FAILED**, verfügbare Reserve **5 %** bei Schwelle **10 %** und **2 Medienfehler**. Installation, Update und jeder Dienststart prüfen SMART und verweigern den Betrieb bei kritischem Befund. Es gibt keinen produktiven Umgehungsschalter. Daten vor dem Austausch extern sichern; das neue Laufwerk und die Wiederherstellung auf einem Ersatzgerät prüfen.
+Standardmäßig blockieren kritische SMART-Befunde Installation und Dienststart. Für den vorbereiteten Raspberry hat Christian am 13.12.2026 nach Kenntnis des SSD-Testprotokolls den Produktivbetrieb ausdrücklich freigegeben. Diese einzelne Ausnahme wird host- und seriennummergebunden außerhalb von Git dokumentiert; die allgemeine Sperre bleibt bestehen. Ein Laufwerkstausch bleibt empfohlen.
 
 ## Voraussetzungen und erste Installation
 
@@ -167,3 +167,11 @@ Nur tatsächlich erhaltene Zahlungen erfassen und das richtige Zahlungsdatum sow
 Den endgültigen PDF-Beleg zur Buchung außerhalb der Anwendung archivieren und mit dem Buchungsstempel versehen. Der Export ist eine Berechnung aus dem aktuellen Datenstand, kein unveränderliches Belegarchiv. Spätere Korrekturen können einen erneut erzeugten Beleg verändern; Originalbeleg aufbewahren und die Korrektur nachvollziehbar zuordnen.
 
 Eine Zahlungsstornierung korrigiert eine falsch erfasste Zahlung und verlangt einen Grund; sie bildet keine tatsächliche Bargeldrückzahlung ab. Verzehrkorrekturen bleiben als referenzierte Gegenbuchung im Korrekturmonat sichtbar und ändern den ursprünglichen Umsatzmonat nicht.
+
+## Ausdrücklich genehmigte SSD-Ausnahme
+
+Nur nach ausdrücklicher Betreiberfreigabe darf root die Datei `/etc/svog/storage-approval.json` als reguläre Datei mit Modus 0600 anlegen. Sie enthält `version:1`, `authorized:true`, `approvedBy`, `approvedOn` (YYYY-MM-DD), `hostname`, `device` (`/dev/nvme0`), `serialNumber`, `modelNumber`, `criticalWarning:1`, `minimumAvailableSpare`, `availableSpareThreshold` und `maximumMediaErrors`. Die echte Seriennummer und die Freigabedatei bleiben außerhalb von Git. Ein globaler Abschaltschalter existiert nicht.
+
+Die Freigabe lässt ausschließlich die bekannte Low-Spare-Warnung und deren dokumentierte Baseline zu. Ein anderer Host, ein anderes Laufwerk, sinkende Reserve, neue Warnbits, steigende Medienfehler oder Fehler beim SMART-Auslesen blockieren den Start weiterhin. Der Dienst protokolliert die aktive Ausnahme ausdrücklich. Der root-eigene Watchdog `svog-storage-monitor.timer` prüft alle fünf Minuten und stoppt die Anwendung bei fehlgeschlagener Prüfung; ein automatischer Wiederanlauf nach einem solchen Stopp erfolgt nicht.
+
+Auf dem ausdrücklich freigegebenen Gerät wird die SD-Sicherung zusätzlich stündlich, um Minute 10, ausgeführt. Die lokale Sicherung bleibt stündlich. Das gerätespezifische Timer-Drop-in liegt unter `/etc/systemd/system/svog-backup-sd.timer.d/`; die reguläre SD-Standardkonfiguration anderer Geräte bleibt täglich. Beim Laufwerkstausch Freigabe entfernen und die regulären SMART-Prüfungen bestehen lassen.

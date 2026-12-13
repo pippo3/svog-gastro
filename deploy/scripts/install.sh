@@ -14,8 +14,9 @@ load_config
 stage_release "$1" "$2"
 activate_release "$NEW_RELEASE"
 install -o root -g root -m 0755 "$base"/scripts/*.sh /opt/svog/scripts/
+install -o root -g root -m 0644 "$base"/scripts/*.mjs /opt/svog/scripts/
 install -o root -g root -m 0644 "$base"/systemd/* /etc/systemd/system/
 app_cli migrate
 systemctl daemon-reload
-systemctl enable svog.service svog-backup-local.timer svog-backup-sd.timer
+systemctl enable svog.service svog-backup-local.timer svog-backup-sd.timer svog-storage-monitor.timer
 printf 'Installed. Create first board account, then start service/timers. See docs/operations/README.md.\n'

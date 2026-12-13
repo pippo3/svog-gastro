@@ -1,0 +1,10 @@
+[Unit]
+Description=SVOG storage health check every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=svog-storage-monitor.service
+
+[Install]
+WantedBy=timers.target

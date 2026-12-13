@@ -225,3 +225,29 @@ test('maintenance CLI inherits sync secret without placing it in process argumen
   assert.equal(r.stdout, 'safe-environment');
   assert.doesNotMatch(r.stderr, new RegExp(secret));
 });
+import {assessStorage,readApproval} from '../scripts/storage-health.mjs';
+test('specific written SSD exception accepts its baseline but rejects another drive, host or deterioration',()=>{
+ const report={serial_number:'TEST-SERIAL',model_name:'TEST-MODEL',smart_status:{passed:false},nvme_smart_health_information_log:{critical_warning:1,available_spare:5,available_spare_threshold:10,media_errors:2}};
+ const approval={version:1,authorized:true,approvedBy:'Test operator',approvedOn:'2026-12-13',hostname:'test-pi',device:'/dev/nvme0',serialNumber:'TEST-SERIAL',modelNumber:'TEST-MODEL',criticalWarning:1,minimumAvailableSpare:5,availableSpareThreshold:10,maximumMediaErrors:2};
+ assert.equal(assessStorage(report,approval,'test-pi'),'approved-exception');
+ assert.throws(()=>assessStorage(report,null,'test-pi'));
+ assert.throws(()=>assessStorage(report,approval,'another-pi'));
+ for(const bad of [{...report,serial_number:'ANOTHER'},{...report,model_name:'ANOTHER'},...[
+  {critical_warning:3},{available_spare:4},{media_errors:3},{available_spare_threshold:11},
+ ].map(changes=>({...report,nvme_smart_health_information_log:{...report.nvme_smart_health_information_log,...changes}}))])assert.throws(()=>assessStorage(bad,approval,'test-pi'));
+ for(const bad of [{...approval,authorized:false},{...approval,criticalWarning:3},{...approval,minimumAvailableSpare:-1},{...approval,maximumMediaErrors:Infinity}])assert.throws(()=>assessStorage(report,bad,'test-pi'));
+ assert.throws(()=>readApproval(root));
+});
+test('storage watchdog stops the application only on a failed health check',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'svog-watchdog-'));const path=dir.replaceAll('\\','/');
+ try{
+  const script=readFileSync(join(root,'deploy/scripts/monitor-storage.sh'),'utf8').replace(/^source .*$/m,'set -Eeuo pipefail').replace('"$(dirname "$(readlink -f "$0")")/check-storage.sh"',`bash '${path}/health.sh'`);
+  writeFileSync(join(dir,'monitor.sh'),script);
+  for(const healthy of [true,false]){
+   writeFileSync(join(dir,'health.sh'),`exit ${healthy?0:1}\n`);
+   const result=spawnSync(bash,['-c',`systemctl() { printf 'STOP:%s\\n' "$*"; }; export -f systemctl; bash '${path}/monitor.sh'`],{encoding:'utf8'});
+   assert.equal(result.status,healthy?0:1,result.stderr);
+   if(healthy)assert.doesNotMatch(result.stdout,/STOP/);else assert.match(result.stdout,/STOP:stop svog.service/);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
