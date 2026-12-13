@@ -2,7 +2,7 @@
 
 Digitale Getränke- und Speisenverwaltung für den SV OG Kaufungen 1951 e.V.
 
-**Arbeitsstand:** Umstellung auf die produktive Raspberry-Pi-Anwendung. Dieser Branch ist noch nicht produktiv freigegeben. Die abschließende Browserintegration, Gesamtprüfung und Online-Synchronisationsanbindung sind in Arbeit.
+**Release-Kandidat:** Anwendung mit serverseitiger Datenhaltung, geschützten Konten und Betriebswerkzeugen umgesetzt. Lokale Abnahme: [Prüfprotokoll](docs/RELEASE-CHECKS.md). Die Hardwareabnahme und Einrichtung am Raspberry stehen noch aus; die vorhandene kritische SMART-Warnung blockiert den Produktivstart.
 
 ## Struktur
 
@@ -21,6 +21,7 @@ Node.js 24.24.0 und npm 11 verwenden. Vom Repository-Hauptverzeichnis aus:
 npm ci
 npm run build
 npm test
+npm run test:e2e
 ```
 
 Für einen lokalen Testserver nach dem Build:
@@ -29,7 +30,7 @@ Für einen lokalen Testserver nach dem Build:
 npm start
 ```
 
-Der Server startet lokal auf Port 8080. Die Produktionskonfiguration liegt später außerhalb des Repositories unter `/etc/svog/`. Es gibt keine voreingestellten Benutzer oder Passwörter; ein erstes Vorstandskonto wird mit der Verwaltungs-CLI angelegt, siehe Betriebsanleitung.
+Der Server startet lokal unter http://127.0.0.1:8080 und legt eine leere Entwicklungsdatenbank unter `data/` an. Ein lokales Vorstandskonto wird mit `npm run admin:create -- --username vorstand --display-name Vorstand --role board --password-stdin` und Passwort über Standardeingabe angelegt. Die Produktionskonfiguration liegt später außerhalb des Repositories unter `/etc/svog/`. Es gibt keine voreingestellten Benutzer oder Passwörter; ein erstes Vorstandskonto wird mit der Verwaltungs-CLI angelegt, siehe Betriebsanleitung.
 
 ## Raspberry Pi
 
@@ -42,3 +43,11 @@ Die aktuell geprüfte NVMe-Systemplatte meldet eine kritische SMART-Warnung. Vor
 ## Daten und Geheimnisse
 
 Keine echten Vereinsdaten, SQLite-Dateien, PIN-Prüfwerte, Sitzungsschlüssel, Fotos oder Sicherungen einchecken. Beispieldaten liegen nur in Tests. Externe Berichtsübertragung ist ohne ausdrücklich konfigurierte Gegenstelle deaktiviert.
+
+## Funktionsumfang und Grenzen
+
+Selbstbedienung und Gastanlage, Artikel- und Mitgliederverwaltung, persönliche PIN-Konten, Teilzahlungen bar oder per Überweisung, nachvollziehbare Gegenbuchungen, Zeitraumvergleiche und CSV-Auswertungen sind enthalten. Monatsbelege trennen Bargeld und Überweisung; der PDF-Export nutzt DIN A4 und einen Stempelplatz von 62,5 × 20 mm auf Seite 1.
+
+Die optionale HTTPS-Synchronisation überträgt ausschließlich einen minimierten, pseudonymisierten Berichtsstand an eine getrennte, geschützte Instanz. Ohne Gegenstelle und Schlüssel bleibt sie deaktiviert. Installation, Aktualisierung, SD-Sicherung, Restore und kontrollierter Wiederabgleich sind in der Betriebsanleitung beschrieben. Es sind keine produktiven Standardzugänge oder Beispieldaten enthalten.
+
+Bekannte Befunde im Build-Werkzeugbaum und die CI-Freigabegrenzen stehen in [SECURITY.md](docs/SECURITY.md).

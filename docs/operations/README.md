@@ -4,7 +4,7 @@ Diese Anleitung führt keine Arbeiten auf dem Pi aus. Vor einem produktiven Star
 
 ## Voraussetzungen und erste Installation
 
-Raspberry Pi OS 64 Bit, Linux ARM64, Node **24.24.0** unter `/usr/local/bin/node`, npm **11.21.3**, Git 2.47.3, sqlite3, curl, util-linux (`flock`, `findmnt`, `runuser`), coreutils, tar, `smartmontools`; für externe Sicherung restic 0.18. Die bereits vorbereiteten Benutzer und Verzeichnisse werden weiterverwendet. `svog` braucht ein beschreibbares Home für den npm-Cache. Der Benutzer darf weder sudo noch Schreibrechte an `/opt/svog/app`, Releases, Skripten oder Konfiguration erhalten.
+Raspberry Pi OS 64 Bit, Linux ARM64, Node **24.24.0** unter `/usr/local/bin/node`, npm **11.21.3**, Git 2.47.3, sqlite3, curl, util-linux (`flock`, `findmnt`, `runuser`), coreutils, tar, `smartmontools`; für native Module bei fehlendem Prebuild außerdem Python 3, make und g++ (`build-essential`); für externe Sicherung restic 0.18. Die bereits vorbereiteten Benutzer und Verzeichnisse werden weiterverwendet. `svog` braucht ein beschreibbares Home für den npm-Cache. Der Benutzer darf weder sudo noch Schreibrechte an `/opt/svog/app`, Releases, Skripten oder Konfiguration erhalten.
 
 1. Neues gesundes NVMe-Laufwerk einbauen und Boot/Root-Dateisystem prüfen. `sudo smartctl -a /dev/nvme0` muss ohne kritische Warnungen ausfallen. Kein Skript formatiert oder partitioniert Datenträger.
 2. Repository in ein separates Arbeitsverzeichnis klonen und den freigegebenen vollständigen Commit oder Tag ausdrücklich auswählen. Auf dem Zielsystem bauen; Windows-`node_modules` oder Windows-Builds nicht übernehmen. `install.sh` nutzt `git archive` des gewählten Commits und `npm ci` mit Lockfile, sodass lokale uncommittete Dateien ausgeschlossen bleiben.
@@ -94,4 +94,76 @@ Entwicklung: `npm ci`, `npm run build`, `npm test`; Browserprüfung siehe Haupt-
 
 Vor Produktivfreigabe auf gesundem Linux ARM64: Offline-Kaltstart, Neustart nach unterbrochener Anfrage, wiederholte Buchung mit gleicher Vorgangs-ID, Monatswechsel/Teilzahlung, unberechtigte Zugriffe, entfernte SD, fehlgeschlagene Migration, Restore eines verschlüsselten externen Backups und Vergleich der Kontensummen prüfen. Backup/Restore-CLI nutzt native SQLite-Bindings; Windows-Erfolg beweist deren Linux-ARM64-Kompatibilität nicht. `systemctl status svog`, `journalctl -u svog.service`, freier Speicher und tägliche Backup-Ergebnisse gehören zur laufenden Kontrolle. Keine Passwörter oder vollständigen Vereinsdatensätze in Diagnoseausgaben veröffentlichen.
 
-Online-Berichtsreceiver und HTTPS-Publisher sind in dieser Auslieferung deaktiviert und noch nicht als externer Dienst eingerichtet. Keine Synchronisation im produktiven Einsatz vortäuschen; ein späterer Dienst braucht ein eigenständiges, minimiertes Snapshot-Format, geschützte Nur-Lese-Ansicht und atomare Veröffentlichung mit sichtbarem Datenstand.
+## Optionale Onlineberichte
+
+Die Software enthält einen HTTPS-Publisher und einen getrennten Berichtsreceiver. Ohne vollständige Konfiguration bleibt der Publisher deaktiviert; ein externer Dienst wird durch die Pi-Installation weder eingerichtet noch veröffentlicht. Lokaler HTTP-Betrieb und lokale Buchungen funktionieren weiterhin ohne Internet.
+
+Auf dem Pi stehen Snapshots und Zustellbestätigung unter **`/var/lib/svog/exports/reports`**, svog:svog 0750. `SVOG_SYNC_DIRECTORY` ist in Beispielkonfiguration und systemd auf diesen Pfad gesetzt; im unveränderlichen Release-Verzeichnis werden keine Berichte geschrieben. Zur Freischaltung in `/etc/svog/svog.env` alle vier Werte gemeinsam setzen:
+
+```text
+SVOG_SYNC_URL=https://berichte.example.org/api/v1/sync/ingest
+SVOG_SYNC_TOKEN=<eigenstaendiger-zufaelliger-Token-mindestens-32-Zeichen>
+SVOG_SYNC_SOURCE_ID=svog-kaufungen
+SVOG_SYNC_SECRET=<eigener-zufaelliger-Pseudonymisierungsschluessel-mindestens-32-Zeichen>
+```
+
+Platzhalter durch eigenständige kryptographisch zufällige Werte ersetzen und die Datei root:svog 0640 schützen. Token, Pseudonymisierungsschlüssel und Idempotenzschlüssel nicht wiederverwenden. Der Parser akzeptiert ausschließlich HTTPS ohne URL-Zugangsdaten oder Fragment; Quellkennungen bestehen aus 1–64 Buchstaben, Ziffern, `_` oder `-`. Unvollständige Einstellungen, kurze Secrets und andere Snapshotpfade werden abgewiesen. Zur Deaktivierung alle vier Freischaltungswerte entfernen und den Dienst neu starten; das feste Verzeichnis darf konfiguriert bleiben. Bestehende Snapshotdateien bewusst aufbewahren. Der Publisher versucht bei aktivierter Konfiguration alle fünf Minuten erneut zu übertragen. Fehler erhalten den letzten gültigen Stand und werden vom lokalen Buchungsvorgang getrennt behandelt.
+
+Die Übertragung enthält pseudonymisierte Personenkennungen und Bezeichnungen wie „Person 001“, Artikel, Buchungen und Zahlungen für Berichte. Namen, Mitgliedsnummern, PINs, Profilbilder, Verwaltungsakteure und Freitextnotizen werden nicht übertragen. Zeitpunkte und Beträge bleiben enthalten; Pseudonymisierung macht den Bericht nicht zu anonymen Daten. Token schützt die Annahme der Snapshots; der Pseudonymisierungsschlüssel bleibt ausschließlich auf dem Pi und in dessen geschützten Sicherungen.
+
+### Getrennte Online-Instanz
+
+Die Online-Instanz verwendet denselben geprüften Build, aber einen eigenen Prozess, Dienstbenutzer, eine eigene Authentifizierungsdatenbank und eigene Konfiguration. **Keine produktive Vereinsdatenbank oder Uploads auf den Online-Server kopieren.** Die native Pi-Installation und ihre SMART-/Backupskripte sind keine Installationsanleitung für diesen Server. Für dessen Betreiber gelten mindestens diese Einstellungen (Beispielpfade an dessen getrennte Verzeichnisstruktur anpassen):
+
+```text
+NODE_ENV=production
+SVOG_MODE=reports
+SVOG_HOST=127.0.0.1
+SVOG_PORT=8081
+SVOG_SECURE_COOKIES=1
+SVOG_TRUST_PROXY=loopback
+SVOG_DATABASE=/var/lib/svog-reports/database/auth.db
+SVOG_WEB_ROOT=/srv/svog-reports/app/apps/web/dist/verein/browser
+SVOG_IDEMPOTENCY_KEY_FILE=/etc/svog-reports/idempotency.key
+SVOG_SYNC_DIRECTORY=/var/lib/svog-reports/snapshots
+SVOG_SYNC_SOURCE_ID=svog-kaufungen
+SVOG_SYNC_TOKEN=<derselbe-Uebertragungstoken-wie-auf-dem-Pi>
+```
+
+Die Online-Konfiguration gehört in eine **separate** geschützte EnvironmentFile und wird nicht vom auf `local` begrenzten Pi-Parser gelesen. `SVOG_SYNC_URL` und `SVOG_SYNC_SECRET` werden auf dem Receiver nicht benötigt. Eigenen zufälligen Idempotenzschlüssel mit 64 kleinen Hexzeichen und abschließendem Zeilenumbruch verwenden; nur dessen Dienstbenutzer erhält Leserechte. Snapshotverzeichnis ausschließlich diesem Prozess schreibbar bereitstellen. Keine mehrere schreibende Instanzen auf demselben Snapshotverzeichnis starten.
+
+Ein Reverseproxy auf **demselben Server** nimmt öffentliches HTTPS mit gültigem Zertifikat an und leitet ausschließlich intern an `127.0.0.1:8081` weiter. Er setzt `X-Forwarded-Proto: https`, erhält den ursprünglichen Host und überschreibt vertrauenswürdig die Forwarded-Header. Der Node-Port wird nicht öffentlich geöffnet. Die Anwendung vertraut nur Loopback als Proxy und erzwingt im produktiven `reports`-Modus Secure-Cookies sowie diese Proxy-Konfiguration. Der Pi braucht weiterhin keinen lokalen TLS-Proxy.
+
+Berichtsbenutzer individuell über die CLI mit `create-admin --role viewer --password-stdin` und eigenem Passwort anlegen; dabei `SVOG_DATABASE` und `SVOG_IDEMPOTENCY_KEY_FILE` ausdrücklich auf die getrennten Online-Pfade setzen und die CLI als dessen Dienstbenutzer ausführen. Anmeldung und Cookies werden über HTTPS geprüft. Es gibt keine Standardzugänge. Der Onlinebereich zeigt ausschließlich den freigegebenen Berichtsstand nach Anmeldung; Buchungen, Zahlungen und Stammdatenänderungen bleiben gesperrt. Die technische Annahmeroute `/api/v1/sync/ingest` erfordert den Bearer-Token und die festgelegte Quelle, nicht das Benutzerpasswort. Vor Freischaltung HTTPS, falschen Token, falsche Quelle, nicht angemeldeten Zugriff, verbotene Schreibaktionen und den sichtbaren Datenstand prüfen.
+
+### Sicherung und Wiederanlauf der Synchronisation
+
+`reports-outbox.json` und `reports-delivery.json` gehören zum lokalen Datenstand; die API-CLI nimmt das vollständige Snapshotverzeichnis als `reports/` mit Prüfsummen und `reportsIncluded: true` in das Sicherungsbündel auf. Der Dienst muss vor dieser kohärenten Sicherung gestoppt sein. Restore ersetzt Berichtsstand, Datenbank und Uploads gemeinsam. Alte Bündel ohne diesen Nachweis werden abgewiesen. Auf dem Online-Server den zuletzt angenommenen Snapshot und dessen Quellkonfiguration unabhängig verschlüsselt sichern.
+
+Ein auf einen älteren Zeitpunkt zurückgesetzter Pi kann eine Sequenz anbieten, die der Receiver bereits kennt. Bei abweichendem Inhalt weist dieser sie mit 409 zurück und behält seinen letzten gültigen Stand. **Sequenznummern nicht automatisch überspringen, alte Outbox nicht automatisch quittieren, Empfängerstand nicht löschen und Quellkennung oder Pseudonymisierungsschlüssel nicht rotieren.** Ein Restore ist keine automatische Freigabe zur Überschreibung neuerer Onlineberichte.
+
+Eine bewusste Wiederveröffentlichung nach diesem Konflikt erfordert folgende Wartungsarbeit durch den Betreiber:
+
+1. Publisher auf dem Pi **und** separaten Receiver-Dienst stoppen und den erfolgreichen Stopp prüfen. Pi-Datenbank, Konfiguration/Secrets, `reports-outbox.json`, `reports-delivery.json` sowie `reports-current.json` des Empfängers mit Berechtigungen unabhängig sichern. Auf beiden Systemen bleiben Originalstände erhalten.
+2. Fachlich ausdrücklich bestätigen, dass der wiederhergestellte Pi-Datenstand maßgeblich sein soll; Kontensummen und relevante Berichte vorher mit den Sicherungen vergleichen. Dies kann einen neueren Onlinebericht durch einen fachlich älteren Datenbestand ersetzen und muss dokumentiert werden.
+3. Die Empfängerdatei `reports-current.json` über einen authentifizierten Administrationsweg direkt vom gestoppten Receiver übernehmen, etwa über SSH/SFTP mit geprüftem Host-Key. Datei offline mit `parseReportSnapshot` prüfen, dieselbe bestehende `sourceId` verlangen und die letzte angenommene Sequenz **N** daraus lesen. N muss eine positive sichere Ganzzahl kleiner als `Number.MAX_SAFE_INTEGER` sein. Einen vom Browser geratenen Wert oder die alte lokale Quittung nicht als Empfängernachweis verwenden.
+4. Aus der geprüften **wiederhergestellten Datenbank**, nicht aus der alten Outbox, den aktuellen `State` laden. Die neue Sequenz **M** ist `max(N, lokaleOutboxSequenz, lokaleQuittungsSequenz) + 1`; alle verwendeten Sequenzen müssen sichere Ganzzahlen sein, und M darf nicht überlaufen. Mit `createReportSnapshot(state, {sourceId: bestehendeSourceId, sequence: M, secret: bestehendesSecret})` einen neuen vollständigen Snapshot erzeugen. Das vorhandene Secret aus der geschützten Konfiguration lesen; weder ausgeben noch im Befehl als Literal übergeben. Neue Outbox zunächst separat speichern, prüfen und atomar einsetzen. Die alte Outbox im Wartungsbackup behalten.
+5. Die lokale `reports-delivery.json` atomar auf `{ "sequence": N, "lastSuccess": null }` setzen. Das hält ausschließlich die offline bestätigte Empfängersequenz fest; weder M noch etwaige Zwischenwerte werden dadurch als zugestellt behandelt. Beide Dateien nur dem lokalen Dienstbenutzer zugänglich machen. Der Receiver behält seine vorhandene `reports-current.json` unverändert bei N.
+6. Receiver zuerst starten und prüfen, dann Pi-Publisher starten und die neue Veröffentlichung kontrolliert auslösen. Erst die bestätigte Annahme von M darf die normale Zustellquittung vorziehen. Sichtbaren Datenstand und Berichts-/Kontensummen erneut vergleichen und danach die Onlineansicht freigeben. Bei erneutem 409 beide Dienste stoppen und den Konflikt untersuchen; keine weitere Zahl ausprobieren.
+
+Diese seltene Reparatur ist kein automatisch ausgeführter Teil des Restore. Nach den ausdrücklichen Prüfungen in Schritten 1–3 führt der kontrollierte Pi-Helfer die lokale Vorbereitung aus:
+
+```bash
+sudo /opt/svog/scripts/resync-reports.sh /geschuetzter/pfad/reports-current.json \
+  --receiver-stopped --confirm-authoritative-state
+```
+
+Die beiden Flags bestätigen eine tatsächliche Betreiberentscheidung; der Helfer kann den separaten Receiver nicht selbst prüfen oder stoppen. Er sperrt parallele Wartung, stoppt und prüft den Pi-Dienst, sichert den kompletten lokalen Stand und ruft `resync --receiver-snapshot DATEI --receiver-stopped --confirm-authoritative-state` der CLI auf. Quelle und Secret gelangen nur über die geschützte Umgebung zum Prozess. Die CLI erzeugt den Snapshot aus der Datenbank, hält die Empfängerquittung bei N, ersetzt das Berichtsverzeichnis gemeinsam und erhält den vorigen Stand unter `reports.before-resync-*`. Sie sendet nichts ins Netz. Der Helfer lässt den Pi anschließend absichtlich **gestoppt**, damit Schritt 6 kontrolliert durchgeführt werden kann. Bei Fehler bleibt er ebenfalls gestoppt; Diagnose und zusätzliche Sicherungen zuerst prüfen. Bei einem bestehenden Pi die neuen geprüften Betriebsdateien vor Nutzung dieses Helfers als root installieren; ein App-Update überschreibt Skripte und Units nicht automatisch.
+
+## Monatsabschluss und Belegkorrekturen
+
+Nur tatsächlich erhaltene Zahlungen erfassen und das richtige Zahlungsdatum sowie bar/Überweisung wählen. Der Monatsbeleg zählt Barzahlungen nach ihrem Zahlungsmonat, einschließlich Ausgleich alter Forderungen. Überweisungen stehen separat und erhöhen die Bargeldsumme nicht.
+
+Den endgültigen PDF-Beleg zur Buchung außerhalb der Anwendung archivieren und mit dem Buchungsstempel versehen. Der Export ist eine Berechnung aus dem aktuellen Datenstand, kein unveränderliches Belegarchiv. Spätere Korrekturen können einen erneut erzeugten Beleg verändern; Originalbeleg aufbewahren und die Korrektur nachvollziehbar zuordnen.
+
+Eine Zahlungsstornierung korrigiert eine falsch erfasste Zahlung und verlangt einen Grund; sie bildet keine tatsächliche Bargeldrückzahlung ab. Verzehrkorrekturen bleiben als referenzierte Gegenbuchung im Korrekturmonat sichtbar und ändern den ursprünglichen Umsatzmonat nicht.

@@ -40,7 +40,7 @@ export class KioskComponent implements OnDestroy {
     this.pinRequest++;this.access.lock();this.pinOrigin=origin;this.enteredPin='';this.pinError='';this.pinBusy=false;this.pinDialog=true;
     if(origin==='selection')this.accountOpen.set(true);this.lastActivity=Date.now();
   }
-  cancelPin(){this.pinRequest++;this.enteredPin='';this.pinError='';this.pinDialog=false;this.pinBusy=false;if(this.pinOrigin==='selection')this.finish();}
+  cancelPin(){this.pinRequest++;this.access.lock();this.enteredPin='';this.pinError='';this.pinDialog=false;this.pinBusy=false;if(this.pinOrigin==='selection')this.finish();}
   async submitPin(){
     if(this.pinBusy||!this.person())return;if(!validPin(this.enteredPin)){this.pinError='Bitte deinen vierstelligen PIN eingeben.';return;}
     const request=this.pinRequest,id=this.person()!.id,pin=this.enteredPin;this.pinBusy=true;this.pinError='';

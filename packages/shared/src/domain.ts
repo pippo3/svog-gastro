@@ -7,7 +7,7 @@ export type PaymentMethod = 'cash' | 'bank';
 export interface Payment { id: string; personId: string; date: string; amount: number; actor: string; method?: PaymentMethod; }
 // Existing demo payments without a method were recorded as cash.
 export const paymentMethod = (p: Payment): PaymentMethod => p.method ?? 'cash';
-export const paymentLabel = (p: Payment): string => paymentMethod(p)==='bank'?'BankÃ¼berweisung':'Barzahlung';
+export const paymentLabel = (p: Payment): string => paymentMethod(p)==='bank'?'Banküberweisung':'Barzahlung';
 export interface State { people: Person[]; articles: Article[]; bookings: Booking[]; payments: Payment[]; }
 export const cents = (n: number) => Number.isSafeInteger(n) && n > 0;
 export const fullName = (p: Person) => `${p.first} ${p.last}`;
@@ -39,23 +39,23 @@ export function accountMonths(s: State, id: string) {
  return Object.entries(spent).filter(([,total])=>total!==0).map(([month,total])=>({month,spent:total,allocated:Math.max(total,0)-(remaining[month]??0),open:remaining[month]??0})).sort((a,b)=>b.month.localeCompare(a.month));
 }
 export function recordPayment(s: State, personId: string, amount: number, actor: string, method: PaymentMethod = 'cash', receivedOn?: string) {
-  if (method !== 'cash' && method !== 'bank') throw Error('Bitte eine gÃ¼ltige Zahlungsart auswÃ¤hlen.');
+  if (method !== 'cash' && method !== 'bank') throw Error('Bitte eine gültige Zahlungsart auswählen.');
   const now=new Date(),today=now.toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
-  if(receivedOn && (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)||!Number.isFinite(Date.parse(receivedOn))||new Date(receivedOn).toISOString().slice(0,10)!==receivedOn||receivedOn>today))throw Error('Bitte ein gÃ¼ltiges Eingangsdatum bis einschlieÃŸlich heute auswÃ¤hlen.');
+  if(receivedOn && (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)||!Number.isFinite(Date.parse(receivedOn))||new Date(receivedOn).toISOString().slice(0,10)!==receivedOn||receivedOn>today))throw Error('Bitte ein gültiges Eingangsdatum bis einschließlich heute auswählen.');
   if (!s.people.some(p => p.id === personId)) throw Error('Person nicht gefunden.');
-  if (!cents(amount) || amount > account(s, personId).open) throw Error('Der Betrag muss grÃ¶ÃŸer als null sein und darf den offenen Betrag nicht Ã¼bersteigen.');
+  if (!cents(amount) || amount > account(s, personId).open) throw Error('Der Betrag muss größer als null sein und darf den offenen Betrag nicht übersteigen.');
   // Historic entries use noon UTC to keep the selected calendar day in Berlin, also during DST.
   const date=receivedOn&&receivedOn!==today?receivedOn+'T12:00:00.000Z':now.toISOString();
   s.payments.push({ id: crypto.randomUUID(), personId, amount, actor, method, date });
 }
 export function recordBooking(s: State, personId: string, cart: Record<string, number>) {
-  if (!s.people.some(p => p.id === personId)) throw Error('Bitte eine Person auswÃ¤hlen.');
+  if (!s.people.some(p => p.id === personId)) throw Error('Bitte eine Person auswählen.');
   const lines: Line[] = Object.entries(cart).filter(([,q]) => q > 0).map(([id,quantity]) => {
     const a = s.articles.find(a => a.id === id);
-    if (!a?.active || !Number.isInteger(quantity) || quantity > 99) throw Error('Ein Artikel ist nicht verfÃ¼gbar oder die Menge ist ungÃ¼ltig.');
+    if (!a?.active || !Number.isInteger(quantity) || quantity > 99) throw Error('Ein Artikel ist nicht verfügbar oder die Menge ist ungültig.');
     return { articleId: id, name: a.name, size: a.size, price: a.price, quantity, category: a.category };
   });
-  if (!lines.length) throw Error('Bitte mindestens einen Artikel auswÃ¤hlen.');
+  if (!lines.length) throw Error('Bitte mindestens einen Artikel auswählen.');
   const b: Booking = { id: crypto.randomUUID(), personId, date: new Date().toISOString(), lines, status: 'posted', note: '' };
   s.bookings.push(b); return b;
 }

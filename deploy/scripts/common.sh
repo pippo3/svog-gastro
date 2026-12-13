@@ -31,12 +31,12 @@ ensure_idempotency_key() {
 }
 parse_config() {
   local line key value
-  unset NODE_ENV SVOG_HOST SVOG_PORT SVOG_MODE SVOG_DATABASE SVOG_UPLOADS_DIR SVOG_BACKUP_DIR SVOG_WEB_ROOT SVOG_CONFIG_FILE SVOG_IDEMPOTENCY_KEY_FILE SVOG_SYNC_URL SVOG_SYNC_TOKEN
+  unset NODE_ENV SVOG_HOST SVOG_PORT SVOG_MODE SVOG_DATABASE SVOG_UPLOADS_DIR SVOG_BACKUP_DIR SVOG_WEB_ROOT SVOG_CONFIG_FILE SVOG_IDEMPOTENCY_KEY_FILE SVOG_SYNC_URL SVOG_SYNC_TOKEN SVOG_SYNC_SOURCE_ID SVOG_SYNC_SECRET SVOG_SYNC_DIRECTORY
   while IFS= read -r line || [[ -n $line ]]; do
     [[ -z $line || $line == \#* ]] && continue
     [[ $line =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]] || die 'Use literal KEY=value lines.'
     key=${BASH_REMATCH[1]}; value=${BASH_REMATCH[2]}
-    case $key in NODE_ENV|SVOG_HOST|SVOG_PORT|SVOG_MODE|SVOG_DATABASE|SVOG_UPLOADS_DIR|SVOG_BACKUP_DIR|SVOG_WEB_ROOT|SVOG_CONFIG_FILE|SVOG_IDEMPOTENCY_KEY_FILE|SVOG_SYNC_URL|SVOG_SYNC_TOKEN) ;; *) die "Unknown key: $key";; esac
+    case $key in NODE_ENV|SVOG_HOST|SVOG_PORT|SVOG_MODE|SVOG_DATABASE|SVOG_UPLOADS_DIR|SVOG_BACKUP_DIR|SVOG_WEB_ROOT|SVOG_CONFIG_FILE|SVOG_IDEMPOTENCY_KEY_FILE|SVOG_SYNC_URL|SVOG_SYNC_TOKEN|SVOG_SYNC_SOURCE_ID|SVOG_SYNC_SECRET|SVOG_SYNC_DIRECTORY) ;; *) die "Unknown key: $key";; esac
     [[ $value != *$'\r'* && $value != *'"'* && $value != *"'"* && $value != *' '* && $value != *$'\t'* ]] || die 'Use unquoted values without whitespace.'
     export "$key=$value"
   done < "$1"
@@ -44,11 +44,20 @@ parse_config() {
   [[ ${SVOG_CONFIG_FILE:-} == "$CONFIG" && ${SVOG_WEB_ROOT:-} == /opt/svog/app/apps/web/dist/verein/browser ]] || die 'Unexpected config/web path.'
   [[ ${SVOG_IDEMPOTENCY_KEY_FILE:-} == /etc/svog/idempotency.key ]] || die 'Unexpected idempotency key path.'
   [[ ${SVOG_MODE:-} == local && ${SVOG_PORT:-} == 8080 && ${SVOG_HOST:-} == 0.0.0.0 && ${NODE_ENV:-} == production ]] || die 'Unexpected production mode/host/port.'
-  [[ -z ${SVOG_SYNC_URL:-} || ${SVOG_SYNC_URL} == https://* ]] || die 'Sync URL must use HTTPS.'
+  export SVOG_SYNC_DIRECTORY=${SVOG_SYNC_DIRECTORY:-/var/lib/svog/exports/reports}
+  [[ $SVOG_SYNC_DIRECTORY == /var/lib/svog/exports/reports ]] || die 'Unexpected report snapshot path.'
+  if [[ -n ${SVOG_SYNC_URL:-}${SVOG_SYNC_TOKEN:-}${SVOG_SYNC_SOURCE_ID:-}${SVOG_SYNC_SECRET:-} ]]; then
+    [[ -n ${SVOG_SYNC_URL:-} && -n ${SVOG_SYNC_TOKEN:-} && -n ${SVOG_SYNC_SOURCE_ID:-} && -n ${SVOG_SYNC_SECRET:-} ]] || die 'Sync configuration must include URL, token, source ID and secret together.'
+    [[ $SVOG_SYNC_URL == https://* ]] || die 'Sync URL must use HTTPS.'
+    [[ ${#SVOG_SYNC_TOKEN} -ge 32 && ${#SVOG_SYNC_SECRET} -ge 32 ]] || die 'Sync token and pseudonymization secret require at least 32 characters.'
+    [[ $SVOG_SYNC_SOURCE_ID =~ ^[a-zA-Z0-9_-]{1,64}$ ]] || die 'Invalid sync source ID.'
+    /usr/local/bin/node -e 'try{const u=new URL(process.argv[1]);if(u.protocol!=="https:"||!u.hostname||u.username||u.password||u.hash)process.exit(1)}catch{process.exit(1)}' "$SVOG_SYNC_URL" || die 'Sync URL must be HTTPS without credentials or fragment.'
+  fi
 }
 app_cli() {
   local release=${SVOG_RELEASE:-$(cat "$APP/.release")}
-  runuser -u svog -- env NODE_ENV=production SVOG_DATABASE="$SVOG_DATABASE" SVOG_UPLOADS_DIR="$SVOG_UPLOADS_DIR" SVOG_CONFIG_FILE="$CONFIG" SVOG_IDEMPOTENCY_KEY_FILE="$SVOG_IDEMPOTENCY_KEY_FILE" SVOG_BACKUP_DIR="$LOCAL_BACKUPS" SVOG_RELEASE="$release" SVOG_SERVICE_STOPPED="${SVOG_SERVICE_STOPPED:-0}" /usr/local/bin/node "$APP/apps/api/dist/cli.js" "$@"
+  # Secrets are inherited through the environment, never command arguments.
+  SVOG_SYNC_SOURCE_ID="${SVOG_SYNC_SOURCE_ID:-}" SVOG_SYNC_SECRET="${SVOG_SYNC_SECRET:-}" runuser -u svog -- env NODE_ENV=production SVOG_MODE="$SVOG_MODE" SVOG_DATABASE="$SVOG_DATABASE" SVOG_UPLOADS_DIR="$SVOG_UPLOADS_DIR" SVOG_CONFIG_FILE="$CONFIG" SVOG_IDEMPOTENCY_KEY_FILE="$SVOG_IDEMPOTENCY_KEY_FILE" SVOG_SYNC_DIRECTORY="$SVOG_SYNC_DIRECTORY" SVOG_BACKUP_DIR="$LOCAL_BACKUPS" SVOG_RELEASE="$release" SVOG_SERVICE_STOPPED="${SVOG_SERVICE_STOPPED:-0}" /usr/local/bin/node "$APP/apps/api/dist/cli.js" "$@"
 }
 check_sd() {
   mountpoint -q "$SD_MOUNT" || die 'Backup SD is not mounted; refusing root filesystem fallback.'
@@ -80,9 +89,9 @@ pause_service() {
 resume_service() { if [[ ${WAS_ACTIVE:-0} == 1 ]]; then systemctl start svog.service; fi; }
 verify_bundle() {
   local bundle=$1
-  [[ -d $bundle && ! -L $bundle && -f $bundle/SHA256SUMS && -f $bundle/metadata.json && -f $bundle/database/svog.db && -f $bundle/config/svog.env && -f $bundle/config/idempotency.key ]] || die 'Incomplete backup bundle (database/config/key required).'
+  [[ -d $bundle && ! -L $bundle && -d $bundle/reports && -f $bundle/SHA256SUMS && -f $bundle/metadata.json && -f $bundle/database/svog.db && -f $bundle/config/svog.env && -f $bundle/config/idempotency.key ]] || die 'Incomplete backup bundle (database/config/key/reports required).'
   [[ -z $(find "$bundle" -type l -print -quit) ]] || die 'Backup contains symlink.'
-  /usr/local/bin/node -e 'const fs=require("fs");const l=fs.readFileSync(process.argv[1],"utf8").trim().split(/\r?\n/);if(!l.length||l.some(s=>!/^([a-f0-9]{64}) [ *](?:\.\/)?(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\r\n]+$/.test(s)))process.exit(1);const names=new Set(l.map(s=>s.slice(66).replace(/^\.\//,"")));if(["database/svog.db","metadata.json","config/svog.env","config/idempotency.key"].some(n=>!names.has(n)))process.exit(1)' "$bundle/SHA256SUMS" || die 'Unsafe or incomplete checksum manifest.'
+  /usr/local/bin/node -e 'const fs=require("fs");const l=fs.readFileSync(process.argv[1],"utf8").trim().split(/\r?\n/);if(!l.length||l.some(s=>!/^([a-f0-9]{64}) [ *](?:\.\/)?(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\r\n]+$/.test(s)))process.exit(1);const names=new Set(l.map(s=>s.slice(66).replace(/^\.\//,"")));if(["database/svog.db","metadata.json","config/svog.env","config/idempotency.key"].some(n=>!names.has(n))||JSON.parse(fs.readFileSync(process.argv[2],"utf8")).reportsIncluded!==true)process.exit(1)' "$bundle/SHA256SUMS" "$bundle/metadata.json" || die 'Unsafe or incomplete checksum manifest/report state.'
   (cd "$bundle" && sha256sum --strict -c SHA256SUMS >/dev/null) || die 'Checksum verification failed.'
   validate_idempotency_key "$bundle/config/idempotency.key"
   [[ $(sqlite3 -readonly "$bundle/database/svog.db" 'PRAGMA integrity_check;') == ok ]] || die 'Database integrity check failed.'

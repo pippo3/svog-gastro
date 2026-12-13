@@ -8,6 +8,7 @@ Type=simple
 User=svog
 Group=svog
 WorkingDirectory=/opt/svog/app
+Environment=SVOG_SYNC_DIRECTORY=/var/lib/svog/exports/reports
 EnvironmentFile=/etc/svog/svog.env
 ExecStartPre=+/opt/svog/scripts/check-storage.sh
 ExecStart=/usr/local/bin/node /opt/svog/app/apps/api/dist/main.js

@@ -1,47 +1,48 @@
-﻿{
-    "name":  "svog-gastro",
-    "version":  "1.0.0",
-    "private":  true,
-    "type":  "module",
-    "workspaces":  [
-                       "apps/*",
-                       "packages/*"
-                   ],
-    "engines":  {
-                    "node":  "\u003e=24.24.0 \u003c25",
-                    "npm":  "\u003e=11"
-                },
-    "scripts":  {
-                    "build":  "npm run build -w @svog/shared \u0026\u0026 npm run build -w @svog/sync \u0026\u0026 npm run build -w @svog/api \u0026\u0026 npm run build -w @svog/web",
-                    "start":  "node apps/api/dist/main.js",
-                    "dev":  "npm run build -w @svog/shared \u0026\u0026 tsx watch apps/api/src/main.ts",
-                    "test":  "npm run test:shared \u0026\u0026 npm run test:api \u0026\u0026 npm run test -w @svog/sync \u0026\u0026 node --test deploy/tests/operations.test.mjs",
-                    "test:shared":  "tsx --test packages/shared/tests/*.test.ts",
-                    "test:api":  "npm run test -w @svog/api",
-                    "test:e2e":  "playwright test",
-                    "check":  "npm run build \u0026\u0026 npm test",
-                    "admin:create":  "tsx apps/api/src/cli.ts create-admin",
-                    "db:migrate":  "tsx apps/api/src/cli.ts migrate",
-                    "db:backup":  "tsx apps/api/src/cli.ts backup",
-                    "db:restore":  "tsx apps/api/src/cli.ts restore"
-                },
-    "devDependencies":  {
-                            "@playwright/test":  "1.58.2",
-                            "@types/node":  "24.10.1",
-                            "tsx":  "4.21.0",
-                            "typescript":  "5.9.3"
-                        },
-    "allowScripts":  {
-                         "esbuild":  true,
-                         "better-sqlite3":  true,
-                         "@parcel/watcher":  true,
-                         "lmdb":  true,
-                         "msgpackr-extract":  true
-                     },
-    "overrides":  {
-                      "css-what":  "8.1.0",
-                      "minimatch":  "11.0.8",
-                      "glob":  "14.0.6",
-                      "esbuild":  "0.28.1"
-                  }
+{
+  "name": "svog-gastro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.24.0 <25",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "build": "npm run build -w @svog/shared && npm run build -w @svog/sync && npm run build -w @svog/api && npm run build -w @svog/web",
+    "start": "node apps/api/dist/main.js",
+    "dev": "npm run build -w @svog/shared && npm run build -w @svog/sync && tsx watch apps/api/src/main.ts",
+    "test": "npm run test:shared && npm run test:api && npm run test:web && npm run test -w @svog/sync && node --test deploy/tests/operations.test.mjs",
+    "test:shared": "tsx --test packages/shared/tests/*.test.ts",
+    "test:api": "npm run test -w @svog/api",
+    "test:e2e": "playwright test",
+    "check": "npm run build && npm test",
+    "admin:create": "tsx apps/api/src/cli.ts create-admin",
+    "db:migrate": "tsx apps/api/src/cli.ts migrate",
+    "db:backup": "tsx apps/api/src/cli.ts backup",
+    "db:restore": "tsx apps/api/src/cli.ts restore",
+    "test:web": "tsx --test apps/web/test/*.test.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@types/node": "24.10.1",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "better-sqlite3": true,
+    "@parcel/watcher": true,
+    "lmdb": true,
+    "msgpackr-extract": true
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "minimatch": "11.0.13",
+    "glob": "14.0.6",
+    "esbuild": "0.28.1"
+  }
 }

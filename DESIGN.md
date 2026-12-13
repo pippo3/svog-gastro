@@ -1,5 +1,7 @@
 # UI/UX-Konzept und interaktiver Klickdummy
 
+> Produktionsphase seit 13.12.2026: Die aktuelle Beauftragung ersetzt die historischen Vorgaben zum Klickdummy und separaten Entwurfsverzeichnis. Die Gestaltungs- und Bedienregeln dieser Datei gelten weiter. Frühere Entwürfe bleiben in der Git-Historie erhalten.
+
 ## 1. Zielsetzung
 
 Erstelle auf Grundlage der bisherigen Projektanforderungen

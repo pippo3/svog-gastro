@@ -22,7 +22,7 @@ export class PublicAccountComponent {
   readonly history=computed(()=>{
     if(!this.access.canView(this.person().id))return [];
     const state=this.store.state(),id=this.person().id;
-    const bookings=state.bookings.filter(b=>b.personId===id).map(b=>({id:b.id,date:b.date,type:b.status==='cancelled'?'Storniert':b.replaces?'Korrigierter Verzehr':'Verzehr',amount:bookingSum(b),cancelled:b.status==='cancelled',payment:false,lines:b.lines.map(l=>`${l.quantity} × ${l.name}${l.size?' · '+l.size:''} · ${this.money(l.price)} je Stück`),note:b.note}));
+    const bookings=state.bookings.filter(b=>b.personId===id).map(b=>({id:b.id,date:b.date,type:b.reversalOf?'Gegenbuchung':b.cancelledAt?'Ursprünglicher Verzehr':b.status==='cancelled'?'Storniert':b.replaces?'Korrigierter Verzehr':'Verzehr',amount:bookingSum(b),cancelled:b.status==='cancelled',payment:false,lines:b.lines.map(l=>`${l.quantity} × ${l.name}${l.size?' · '+l.size:''} · ${this.money(l.price)} je Stück`),note:b.note}));
     const payments=state.payments.filter(p=>p.personId===id).map(p=>({id:p.id,date:p.date,type:paymentLabel(p)+' erhalten',amount:-p.amount,cancelled:false,payment:true,lines:['Deine Zahlung wurde von der Verwaltung erfasst.'],note:''}));
     return [...bookings,...payments].filter(x=>this.period()==='all'||berlinDay(x.date).slice(0,7)===this.period()).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.payment)-Number(a.payment));
   });

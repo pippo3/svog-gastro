@@ -14,6 +14,8 @@ export interface ApplicationConfig {
     secureCookies?: boolean;
     sessionMinutes?: number;
     idempotencySecret?: string;
+    trustProxy?: boolean;
+    configureRoutes?: (context:{app:express.Express;database:ReturnType<typeof openDatabase>;requireAdmin:(req:Request)=>AdminUser;readState:()=>State;mode:'local'|'reports'})=>{snapshot?:()=>{state:State;createdAt:string}|null;close?:()=>void};
 }
 class ApiError extends Error {
     constructor(public status: number, public code: string, message: string, public retryAfter?: number) { super(message); }
@@ -40,8 +42,10 @@ type Session = {
 export function createApplication(config: ApplicationConfig) {
     const database = openDatabase(config.database), repo = repository(database), app = express();
     app.disable('x-powered-by');
-    app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } }, strictTransportSecurity: false }));
-    app.use(express.json({ limit: '32kb', strict: true }));
+    if(config.trustProxy)app.set('trust proxy','loopback');
+    app.use(helmet({ crossOriginOpenerPolicy:config.secureCookies?{policy:'same-origin'}:false,originAgentCluster:!!config.secureCookies,contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } }, strictTransportSecurity: false }));
+    const json=express.json({limit:'32kb',strict:true});
+    app.use((req,res,next)=>req.path==='/api/v1/sync/ingest'?next():json(req,res,next));
     const now = () => new Date().toISOString();
     const mode = config.mode ?? 'local';
     const keyPath=config.database+'.idempotency.key';
@@ -89,20 +93,39 @@ export function createApplication(config: ApplicationConfig) {
         const threshold = key.startsWith('ip:') ? 30 : 5;
         database.prepare('INSERT OR REPLACE INTO auth_limits VALUES(?,?,?,?)').run(key, n, n >= threshold ? ms + Math.min(900000, 30000 * 2 ** Math.min(5, n - threshold)) : 0, r && r.window_start > ms - 900000 ? r.window_start : ms);
     } }).immediate(); };
-    const publicLimit=(req:Request,kind:'guest'|'booking',maximum:number)=>{
+    const publicLimit=(req:Request,kind:'guest'|'booking',maximum:number)=>database.transaction(()=>{
       const key='public:'+kind+':'+digest(req.ip??'unknown'),ms=Date.now();
       const row=database.prepare('SELECT * FROM auth_limits WHERE key=?').get(key) as {failures:number;window_start:number}|undefined;
       const active=!!row&&row.window_start>ms-60000,count=active?row!.failures:0;
       if(count>=maximum)throw new ApiError(429,'RATE_LIMIT','Bitte vor weiteren Eingaben kurz warten.',Math.max(1,Math.ceil((row!.window_start+60000-ms)/1000)));
       database.prepare('INSERT OR REPLACE INTO auth_limits VALUES(?,?,?,?)').run(key,count+1,0,active?row!.window_start:ms);
-    };
+    }).immediate();
     const loginKeys = (req: Request, subject: string) => ['ip:' + digest(req.ip ?? 'unknown'), 'subject:' + digest(subject)];
-    const mutate = (req: Request, scope: string, fn: () => unknown) => { const key = req.header('Idempotency-Key'); if (!key || !/^[\x21-\x7e]{16,128}$/.test(key))
-        fail(400, 'IDEMPOTENCY_REQUIRED', 'Eine gültige Vorgangs-ID fehlt.'); const requestFingerprint = fingerprint(req.body); return database.transaction(() => { const old = database.prepare('SELECT * FROM idempotency WHERE key=?').get(key) as any; if (old) {
-        if (old.scope !== scope || old.fingerprint !== requestFingerprint)
-            fail(409, 'IDEMPOTENCY_CONFLICT', 'Diese Vorgangs-ID wurde bereits anders verwendet.');
-        return JSON.parse(old.response);
-    } const result = fn(); database.prepare('INSERT INTO idempotency VALUES(?,?,?,?,?)').run(key, scope, requestFingerprint, JSON.stringify(result), now()); return result; }).immediate(); };
+    const mutate = (req: Request, scope: string, fn: () => unknown) => {
+        const key = req.header('Idempotency-Key');
+        if (!key || !/^[\x21-\x7e]{16,128}$/.test(key))
+            fail(400, 'IDEMPOTENCY_REQUIRED', 'Eine gültige Vorgangs-ID fehlt.');
+        const requestFingerprint = fingerprint(req.body);
+        const replay = () => {
+            const old = database.prepare('SELECT * FROM idempotency WHERE key=?').get(key) as {scope:string;fingerprint:string;response:string}|undefined;
+            if (!old) return undefined;
+            if (old.scope !== scope || old.fingerprint !== requestFingerprint)
+                fail(409, 'IDEMPOTENCY_CONFLICT', 'Diese Vorgangs-ID wurde bereits anders verwendet.');
+            return JSON.parse(old.response);
+        };
+        const cached = replay();
+        if (cached !== undefined) return cached;
+        // Commit the attempt separately so a rejected business operation cannot undo its rate limit.
+        if (scope === 'guests') publicLimit(req, 'guest', 10);
+        if (scope === 'bookings') publicLimit(req, 'booking', 60);
+        return database.transaction(() => {
+            const concurrent = replay();
+            if (concurrent !== undefined) return concurrent;
+            const result = fn();
+            database.prepare('INSERT INTO idempotency VALUES(?,?,?,?,?)').run(key, scope, requestFingerprint, JSON.stringify(result), now());
+            return result;
+        }).immediate();
+    };
     const route = (method: 'get' | 'post' | 'patch', path: string, fn: (req: Request, res: Response) => unknown) => app[method]('/api/v1' + path, (req, res, next) => { try {
         const result = fn(req, res);
         if (result !== undefined)
@@ -111,7 +134,12 @@ export function createApplication(config: ApplicationConfig) {
     catch (error) {
         next(error);
     } });
+    const extensions=config.configureRoutes?.({app,database,requireAdmin:(req)=>admin(req,'report').u,readState:()=>repo.state(),mode});
+    const reportState=():State=>extensions?.snapshot?.()?.state??{people:[],articles:[],bookings:[],payments:[]};
+    const currentState=():State=>mode==='reports'?reportState():repo.state();
+    const snapshotAt=()=>extensions?.snapshot?.()?.createdAt;
     app.use('/api/v1', (req, res, next) => { res.set('Cache-Control', 'no-store'); try {
+        if(mode==='reports'&&!['/bootstrap','/auth/login','/auth/logout','/auth/password','/admin/state','/reports/monthly'].includes(req.path))fail(403,'READ_ONLY','Dieser Server erlaubt nur Berichte.');
         if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
             if (!req.is('application/json') || req.header('X-SVOG-Request') !== '1')
                 fail(403, 'REQUEST_REQUIRED', 'Die Anfrage ist nicht freigegeben.');
@@ -136,12 +164,12 @@ export function createApplication(config: ApplicationConfig) {
     catch {
         res.status(503).json({ ok: false, database: 'unavailable' });
     } });
-    route('get', '/bootstrap', (req) => { const s = session(req, 'admin'), u = s && user(s); return { state: u && u.role !== 'viewer' ? repo.state() : publicState(), admin: u ?? null, ...(s ? { csrfToken: s.csrf } : {}), mode, serverTime: now() }; });
+    route('get', '/bootstrap', (req) => { const s=session(req,'admin'),u=s&&user(s);return {state:mode==='reports'?(u?reportState():{people:[],articles:[],bookings:[],payments:[]}):(u&&u.role!=='viewer'?repo.state():publicState()),admin:u??null,...(s?{csrfToken:s.csrf}:{}),mode,serverTime:now(),...(mode==='reports'&&u?{snapshotAt:snapshotAt()}: {})}; });
     route('post', '/auth/login', (req, res) => { const input = z.object({ username: z.string().max(64), password: z.string().max(256) }).strict().parse(req.body), keys = loginKeys(req, 'admin:' + input.username.toLowerCase()); limits(keys); const row = database.prepare('SELECT * FROM users WHERE username=?').get(input.username) as any; if (!checkSecret(input.password, row?.password_hash)) {
         failed(keys);
         fail(401, 'INVALID_LOGIN', 'Anmeldung fehlgeschlagen.');
     } if (mode === 'local' && row.role === 'viewer')
-        fail(403, 'FORBIDDEN', 'Berichtszugang ist hier nicht freigegeben.'); const u: AdminUser = { id: row.id, username: row.username, displayName: row.display_name, role: row.role }; return { user: u, ...setSession(res, 'admin', u.id), state: u.role === 'viewer' ? publicState() : repo.state() }; });
+        fail(403, 'FORBIDDEN', 'Berichtszugang ist hier nicht freigegeben.'); const u: AdminUser = { id: row.id, username: row.username, displayName: row.display_name, role: row.role }; return { user: u, ...setSession(res, 'admin', u.id), state: mode==='reports'?reportState():repo.state() }; });
     route('post', '/auth/logout', (req, res) => { const { s } = admin(req, 'report'); database.prepare('DELETE FROM sessions WHERE token_hash=?').run(s.token_hash); res.clearCookie('svog_admin', { path: '/api/v1' }); return { ok: true }; });
     route('post', '/auth/password', (req) => { const { s, u } = admin(req, 'report'); const input = z.object({ oldPassword: z.string().max(256), newPassword: password }).strict().parse(req.body); const keys = loginKeys(req, 'password:' + u.id); limits(keys); const row = database.prepare('SELECT password_hash FROM users WHERE id=?').get(u.id) as any; if (!checkSecret(input.oldPassword, row.password_hash)) {
         failed(keys);
@@ -167,8 +195,8 @@ export function createApplication(config: ApplicationConfig) {
     else if (input.pin)
         pinHash = hashSecret(input.pin); const person: Person = { id: existing?.id ?? randomUUID(), first: input.first, last: input.last, kind: input.kind, memberNumber, hasPin: !!pinHash }; database.prepare('INSERT INTO people VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET first=excluded.first,last=excluded.last,kind=excluded.kind,member_number=excluded.member_number,pin_hash=excluded.pin_hash').run(person.id, person.first, person.last, person.kind, memberNumber ?? null, pinHash); if (existing && pinHash !== existingHash)
         database.prepare('DELETE FROM sessions WHERE kind=? AND subject=?').run('account', person.id); return person; };
-    route('post', '/guests', (req) => { const input = guestInput.parse(req.body); return mutate(req, 'guests', () => { publicLimit(req,'guest',10);const result = savePerson({ ...input, kind: 'guest' }); audit('public', 'guest.created', result.id); return { result: { ...result, memberNumber: undefined }, state: publicState() }; }); });
-    route('post', '/bookings', (req) => { const input = bookingInput.parse(req.body); return mutate(req, 'bookings', () => { publicLimit(req,'booking',60);financialClock(); const state = repo.state(), cart: Record<string, number> = {}; for (const item of input.items) {
+    route('post', '/guests', (req) => { const input = guestInput.parse(req.body); return mutate(req, 'guests', () => { const result = savePerson({ ...input, kind: 'guest' }); audit('public', 'guest.created', result.id); return { result: { ...result, memberNumber: undefined }, state: publicState() }; }); });
+    route('post', '/bookings', (req) => { const input = bookingInput.parse(req.body); return mutate(req, 'bookings', () => { financialClock(); const state = repo.state(), cart: Record<string, number> = {}; for (const item of input.items) {
         if (Object.hasOwn(cart, item.articleId))
             fail(400, 'DUPLICATE_ITEM', 'Jeden Artikel nur einmal angeben.');
         cart[item.articleId] = item.quantity;
@@ -176,7 +204,7 @@ export function createApplication(config: ApplicationConfig) {
         if (input.expectedPrices && input.expectedPrices[item.articleId] !== article?.price)
             fail(409, 'PRICE_CHANGED', 'Ein Artikelpreis wurde geändert. Bitte die Auswahl prüfen.');
     } const b = recordBooking(state, input.personId, cart); repo.booking(b); audit('public', 'booking.created', b.id); return { result: b, state: publicState() }; }); });
-    route('get', '/admin/state', (req) => { admin(req); return { state: repo.state() }; });
+    route('get', '/admin/state', (req) => { admin(req,mode==='reports'?'report':'staff');return {state:currentState(),...(mode==='reports'?{snapshotAt:snapshotAt()}: {})}; });
     route('post', '/people', (req) => { const { u } = admin(req); const input = personInput.parse(req.body); return database.transaction(() => { const result = savePerson(input); audit(u.id, 'person.created', result.id); return { result, state: repo.state() }; }).immediate(); });
     route('patch', '/people/:id', (req) => { const { u } = admin(req), input = personInput.parse(req.body); return database.transaction(() => { const old = repo.state().people.find(p => p.id === req.params.id); if (!old)
         fail(404, 'NOT_FOUND', 'Person nicht gefunden.'); const result = savePerson(input, old); audit(u.id, 'person.updated', result.id); return { result, state: repo.state() }; }).immediate(); });
@@ -191,7 +219,7 @@ export function createApplication(config: ApplicationConfig) {
         fail(404, 'NOT_FOUND', 'Buchung nicht gefunden.'); if (input.quantities && input.quantities.length !== old!.lines.length)
         fail(400, 'QUANTITIES', 'Bitte alle Positionsmengen angeben.'); const {reversal,replacement:result}=correctBooking(state,old!.id,input.quantities,input.note); database.prepare('UPDATE bookings SET cancelled_at=? WHERE id=?').run(old!.cancelledAt,old!.id);repo.booking(reversal);if(result)repo.booking(result); audit(u.id, 'booking.corrected', old!.id, input.note); return { result, state: repo.state() }; }); });
     route('get', '/reports/monthly', (req) => { const { u } = admin(req, 'report'); if (typeof req.query.month !== 'string')
-        fail(400, 'MONTH', 'Bitte einen Berichtsmonat auswählen.'); return createMonthlyReceipt(repo.state(), req.query.month as string, u.displayName); });
+        fail(400, 'MONTH', 'Bitte einen Berichtsmonat auswählen.'); return createMonthlyReceipt(currentState(), req.query.month as string, u.displayName); });
     route('get', '/admin/audit', (req) => { admin(req); const limit = z.coerce.number().int().min(1).max(1000).parse(req.query.limit ?? 100); return { events: database.prepare('SELECT id,at,actor,action,entity_id entityId,reason FROM audit ORDER BY at DESC LIMIT ?').all(limit) }; });
     route('get', '/admin/users', (req) => { admin(req, 'board'); return { users: database.prepare('SELECT id,username,display_name displayName,role FROM users ORDER BY username').all() }; });
     route('post', '/admin/users', (req) => { const { u } = admin(req, 'board'), input = userInput.parse(req.body); return database.transaction(() => { const result = createAdmin(database, input); audit(u.id, 'user.created', result.id); return { user: result }; }).immediate(); });
@@ -222,6 +250,6 @@ export function createApplication(config: ApplicationConfig) {
         res.status(400).json({ error: { code: 'BUSINESS_RULE', message: 'Diese Änderung ist nicht zulässig. Bitte Betrag, Person und Mengen prüfen.' } });
         return;
     } res.status(500).json({ error: { code: 'INTERNAL', message: 'Die Anfrage konnte nicht gespeichert werden.' } }); });
-    return { app, database, close: () => database.close() };
+    return { app, database, close: () => {extensions?.close?.();database.close();} };
 }
 export function createAdmin(database: ReturnType<typeof openDatabase>, raw: unknown, allowViewer = false): AdminUser { const input = (allowViewer ? userInput.extend({ role: z.enum(['cashier', 'board', 'viewer']) }) : userInput).parse(raw), user: AdminUser = { id: randomUUID(), username: input.username, displayName: input.displayName, role: input.role }; database.prepare('INSERT INTO users VALUES(?,?,?,?,?)').run(user.id, user.username, user.displayName, user.role, hashSecret(input.password)); return user; }

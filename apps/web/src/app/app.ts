@@ -7,7 +7,7 @@ import { IconComponent } from './ui';
 import { AppStore } from './app-store.service';
 @Component({selector:'app-root',standalone:true,imports:[KioskComponent,AdminComponent,IconComponent,FormsModule,DialogModule],template:`
 @if(store.connectionError()){<div class="storage-warning" role="alert">{{store.connectionError()}} <button class="button outline small" (click)="store.bootstrap()">Erneut verbinden</button></div>}
-@if(store.loading()){
+@if(store.logoutPending()){<main class="kiosk-main"><section class="surface empty-state"><app-icon name="lock"/><h1>Abmeldung noch nicht bestätigt</h1><p>Die Verbindung muss wiederhergestellt werden, damit die Sitzung auf dem Server beendet werden kann.</p><button class="button primary" (click)="logout()">Abmeldung erneut prüfen</button></section></main>}@else if(store.loading()){
   <main class="kiosk-main"><section class="surface empty-state"><app-icon name="spinner pi-spin"/><h1>Vereinsserver wird geladen …</h1></section></main>
 }@else if(mode()==='kiosk'){
 <header class="kiosk-header"><a class="club-brand" href="/" aria-label="Zur Personenauswahl"><img src="assets/vereinslogo.png" alt="Vereinswappen SV OG Kaufungen 1951 e.V."><span><strong>SV OG Kaufungen</strong><small>Getränke & Speisen</small></span></a><div class="header-time"><strong>{{date()}}</strong><span>{{time()}}</span></div><button class="button admin-entry" (click)="openLogin()"><app-icon name="lock"/><span>{{store.mode()==='reports'?'Auswertungen öffnen':'Verwaltung'}}</span></button></header>

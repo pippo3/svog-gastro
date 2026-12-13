@@ -6,7 +6,7 @@ check_runtime; check_storage; lock_operations
 id svog >/dev/null || die 'Create the unprivileged svog system user first.'
 [[ ! -e $APP && ! -L $APP ]] || die 'Already installed. Use update.sh.'
 install -d -o root -g svog -m 0750 /opt/svog "$RELEASES" /opt/svog/scripts /etc/svog
-install -d -o svog -g svog -m 0750 /var/lib/svog /var/lib/svog/database /var/lib/svog/uploads /var/lib/svog/exports "$LOCAL_BACKUPS"
+install -d -o svog -g svog -m 0750 /var/lib/svog /var/lib/svog/database /var/lib/svog/uploads /var/lib/svog/exports /var/lib/svog/exports/reports "$LOCAL_BACKUPS"
 base=$(dirname "$(dirname "$(readlink -f "$0")")")
 if [[ ! -e $CONFIG ]]; then install -o root -g svog -m 0640 "$base/config.example.env" "$CONFIG"; fi
 ensure_idempotency_key /etc/svog/idempotency.key

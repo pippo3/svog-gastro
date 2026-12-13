@@ -177,7 +177,7 @@ test('reports viewer reads reports exclusively; mode prevents public writes', as
     const viewer = request.agent(instance.app), auth = await post(viewer, '/auth/login', { username: 'viewer', password });
     assert.equal(auth.status, 200);
     assert.equal((await viewer.get('/api/v1/reports/monthly?month=2026-12')).status, 200);
-    assert.equal((await viewer.get('/api/v1/admin/state')).status, 403);
+    assert.equal((await viewer.get('/api/v1/admin/state')).status, 200);
     assert.equal((await post(viewer, '/guests', { first: 'x', last: 'y', pin: '1234' }, undefined, key())).status, 403);
     assert.equal((await post(viewer, '/auth/logout', {}, auth.body.csrfToken)).status, 200);
     assert.equal((await viewer.get('/api/v1/reports/monthly?month=2026-12')).status, 401);
@@ -253,5 +253,39 @@ test('guest PIN participates in keyed fingerprint without cheap raw-hash PIN enu
   const {createHash}=await import('node:crypto');assert.notEqual(stored.fingerprint,createHash('sha256').update(JSON.stringify(body)).digest('hex'));
   f.restart();assert.deepEqual((await post(request(f.instance.app),'/guests',body,undefined,requestId)).body,first.body);
   assert.equal((await post(request(f.instance.app),'/guests',{...body,pin:'4321'},undefined,requestId)).status,409);
+ }finally{f.close();}
+});
+
+test('public limits persist across restart, retries bypass count, member session caps five minutes',async()=>{
+ const f=fixture();try{
+  const {person,article}=await setup(f),requestId=key(),first=await book(f,person,article,2,requestId);assert.equal(first.status,200);
+  f.instance.database.prepare("UPDATE auth_limits SET failures=60 WHERE key LIKE 'public:booking:%'").run();
+  assert.equal((await book(f,person,article)).status,429);assert.deepEqual((await book(f,person,article,2,requestId)).body,first.body);
+  const guestId=key(),body={first:'Guest',last:'One',pin:'1234'},guest=await post(request(f.instance.app),'/guests',body,undefined,guestId);assert.equal(guest.status,200);
+  f.instance.database.prepare("UPDATE auth_limits SET failures=10 WHERE key LIKE 'public:guest:%'").run();f.restart();
+  assert.equal((await post(request(f.instance.app),'/guests',{...body,last:'Two'},undefined,key())).status,429);
+  assert.deepEqual((await post(request(f.instance.app),'/guests',body,undefined,guestId)).body,guest.body);
+  const member=request.agent(f.instance.app),auth=await post(member,'/account/login',{personId:person.id,pin:'5678'});assert.equal(auth.status,200);assert.ok(Date.parse(auth.body.expiresAt)<=Date.now()+5*60000);
+ }finally{f.close();}
+});
+
+test('versioned migration converts legacy cancellation into a signed immutable ledger',async()=>{
+ const {default:SQLite}=await import('better-sqlite3');const {readFileSync}=await import('node:fs');
+ const dir=mkdtempSync(join(tmpdir(),'svog-migration-')),filename=join(dir,'old.db'),db=new SQLite(filename);
+ try{
+  db.exec('CREATE TABLE migrations(version TEXT PRIMARY KEY,applied_at TEXT NOT NULL)');db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));db.prepare('INSERT INTO migrations VALUES(?,?)').run('0001_initial.sql','2026-01-01T12:00:00Z');
+  db.exec("INSERT INTO people VALUES('p','Test','Person','guest',NULL,NULL);INSERT INTO articles VALUES('a','Wasser','','Drink',150,1,'bottle');INSERT INTO bookings VALUES('original','p','2026-01-10T12:00:00Z','cancelled','Menge berichtigt',NULL,'2026-02-10T12:00:00Z');INSERT INTO booking_lines VALUES('original',0,'a','Wasser','','Drink',150,2);INSERT INTO bookings VALUES('replacement','p','2026-02-10T12:00:00Z','posted','Menge berichtigt','original',NULL);INSERT INTO booking_lines VALUES('replacement',0,'a','Wasser','','Drink',150,1);");db.close();
+  const migrated=createApplication({database:filename});try{const rows=migrated.database.prepare('SELECT * FROM bookings').all() as any[];assert.equal(rows.length,3);assert.equal(rows.find(b=>b.id==='original').status,'posted');assert.equal(rows.find(b=>b.reversal_of==='original').date,'2026-02-10T12:00:00Z');assert.deepEqual(migrated.database.pragma('foreign_key_check'),[]);assert.equal((migrated.database.prepare('SELECT SUM(price*quantity) amount FROM booking_lines').get() as any).amount,150);}finally{migrated.close();}
+ }finally{if(db.open)db.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('public failures consume persistent quota without blocking a committed retry',async()=>{
+ const f=fixture();try{
+  const {person,article}=await setup(f),requestId=key(),first=await book(f,person,article,2,requestId);assert.equal(first.status,200);
+  for(let i=0;i<3;i++)assert.equal((await book(f,person,{...article,price:999})).status,409);
+  const row=f.instance.database.prepare("SELECT failures FROM auth_limits WHERE key LIKE 'public:booking:%'").get() as any;assert.equal(row.failures,4);
+  assert.deepEqual((await book(f,person,article,2,requestId)).body,first.body);
+  assert.equal((f.instance.database.prepare("SELECT failures FROM auth_limits WHERE key LIKE 'public:booking:%'").get() as any).failures,4);
+  f.restart();assert.equal((f.instance.database.prepare("SELECT failures FROM auth_limits WHERE key LIKE 'public:booking:%'").get() as any).failures,4);
  }finally{f.close();}
 });

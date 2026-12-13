@@ -53,3 +53,8 @@ Build workspaces; run shared, API, browser and release-script tests; validate re
 - Existing Design.md prototype-only scope is superseded by current production request; visual rules retained.
 - Work branch production/raspberry-release. Native Windows directory lock required copying sources and removing only verified obsolete source paths; local old node_modules is ignored.
 - Backend and deployment have separate file ownership and consume the written contract; integration remains root-owned.
+
+- 13.12.2026: Tasks 1–5 implementiert. Vollbuild erfolgreich; 73 Fach-/Integrations-/Betriebstests und 6 HTTP-Browserabnahmen bestanden. Tatsächlicher PDF-Download A4 und Stempel 62,5 × 20 mm auf Seite 1 geprüft.
+- Abschließende unabhängige Prüfung: PIN-Abbruch, verspätete Mutationsantworten, Reload nach fehlgeschlagenem Logout und veraltete Restore-Sequenzen korrigiert und nachgeprüft.
+- Produktions-Audit ohne bekannte Befunde; hoher tar-Befund ausschließlich im Werkzeugbaum dokumentiert. Linux x64/ARM64 CI ergänzt; Hardwareabnahme und separate Online-Gegenstelle bleiben Betreiberaufgaben.
+- Ursprüngliche GitHub-Historie ohne Force-Push integriert; geprüfter Abschlussstand wird auf production/raspberry-release veröffentlicht.

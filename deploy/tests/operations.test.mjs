@@ -48,8 +48,40 @@ test('literal configuration validates paths and does not execute substitutions',
       const r = run(`parse_config '${file}'`);
       assert.notEqual(r.status, 0, `Accepted bad config: ${bad}`);
     }
-    writeFileSync(file, good + '\nSVOG_SYNC_TOKEN=$(false)\n');
-    assert.equal(run(`parse_config '${file}'; [[ $SVOG_SYNC_TOKEN == '$'\'(false)' ]]`).status, 0, 'Literal value unexpectedly evaluated');
+    const literalToken = '$(false)' + 'a'.repeat(32);
+    writeFileSync(file, good + `\nSVOG_SYNC_URL=https://reports.example.org/api/v1/sync/ingest\nSVOG_SYNC_TOKEN=${literalToken}\nSVOG_SYNC_SOURCE_ID=svog-test\nSVOG_SYNC_SECRET=${'b'.repeat(64)}\n`);
+    assert.equal(run(`/usr/local/bin/node() { node "$@"; }; parse_config '${file}'; [[ $SVOG_SYNC_TOKEN == '${literalToken}' ]]`).status, 0, 'Literal value unexpectedly evaluated');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('sync defaults off, validates complete HTTPS configuration and fixed writable snapshot directory', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'svog-sync-config-'));
+  const file = join(dir, 'config.env').replaceAll('\\', '/');
+  const good = readFileSync(join(root, 'deploy/config.example.env'), 'utf8');
+  const complete = `\nSVOG_SYNC_URL=https://reports.example.org/api/v1/sync/ingest\nSVOG_SYNC_TOKEN=${'a'.repeat(64)}\nSVOG_SYNC_SOURCE_ID=svog-kaufungen\nSVOG_SYNC_SECRET=${'b'.repeat(64)}\n`;
+  const check = () => run(`/usr/local/bin/node() { node "$@"; }; parse_config '${file}'`);
+  try {
+    writeFileSync(file, good);
+    assert.equal(run(`SVOG_SYNC_SOURCE_ID=stale; SVOG_SYNC_SECRET=stale; parse_config '${file}'; [[ -z \${SVOG_SYNC_URL:-}\${SVOG_SYNC_TOKEN:-}\${SVOG_SYNC_SOURCE_ID:-}\${SVOG_SYNC_SECRET:-} && $SVOG_SYNC_DIRECTORY == /var/lib/svog/exports/reports ]]`).status, 0);
+    writeFileSync(file, good.replace('SVOG_SYNC_DIRECTORY=/var/lib/svog/exports/reports\n', ''));
+    assert.equal(run(`parse_config '${file}'; [[ $SVOG_SYNC_DIRECTORY == /var/lib/svog/exports/reports ]]`).status, 0);
+    writeFileSync(file, good + complete);
+    assert.equal(check().status, 0);
+    for (const bad of [
+      good + '\nSVOG_SYNC_SOURCE_ID=partial\n',
+      good + complete.replace('https://reports.', 'http://reports.'),
+      good + complete.replace('https://reports.', 'https://user:password@reports.'),
+      good + complete.replace('/api/v1/sync/ingest', '/api/v1/sync/ingest#fragment'),
+      good + complete.replace('svog-kaufungen', '../escape'),
+      good + complete.replace('b'.repeat(64), 'short'),
+      good + complete.replace('a'.repeat(64), 'short'),
+      good.replace('/var/lib/svog/exports/reports', '/opt/svog/app/data/reports') + complete,
+    ]) {
+      writeFileSync(file, bad);
+      assert.notEqual(check().status, 0, 'Unsafe sync configuration was accepted');
+    }
+    const unit = readFileSync(join(root, 'deploy/systemd/svog.service'), 'utf8');
+    assert.match(unit, /^Environment=SVOG_SYNC_DIRECTORY=\/var\/lib\/svog\/exports\/reports$/m);
+    assert.match(unit, /^ReadWritePaths=.*\/var\/lib\/svog\/exports/m);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 test('key provisioning generates once, protects permissions and never prints or rotates it', () => {
@@ -79,10 +111,11 @@ test('backup bundle requires the key and its checksum before database validation
   const path = dir.replaceAll('\\', '/');
   mkdirSync(join(dir, 'database'));
   mkdirSync(join(dir, 'config'));
+  mkdirSync(join(dir, 'reports'));
   const files = ['database/svog.db', 'metadata.json', 'config/svog.env', 'config/idempotency.key'];
   try {
     writeFileSync(join(dir, files[0]), 'sqlite fixture: SQL checks mocked separately');
-    writeFileSync(join(dir, files[1]), JSON.stringify({ release: 'a'.repeat(40) }));
+    writeFileSync(join(dir, files[1]), JSON.stringify({ release: 'a'.repeat(40), reportsIncluded: true }));
     writeFileSync(join(dir, files[2]), readFileSync(join(root, 'deploy/config.example.env')));
     writeFileSync(join(dir, files[3]), 'a'.repeat(64) + '\n');
     const manifest = files.map(file => `${createHash('sha256').update(readFileSync(join(dir, file))).digest('hex')}  ${file}\n`).join('');
@@ -97,7 +130,7 @@ test('backup bundle requires the key and its checksum before database validation
     writeFileSync(join(dir, files[3]), 'b'.repeat(64) + '\n');
     assert.notEqual(run(invocation).status, 0, 'Tampered key passed checksum validation');
     rmSync(join(dir, files[3]));
-    assert.match(run(invocation).stderr, /database\/config\/key required/);
+    assert.match(run(invocation).stderr, /database\/config\/key\/reports required/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 test('unsafe release reference fails before Git/build or data changes', () => {
@@ -176,4 +209,19 @@ test('systemd scheduling catches missed runs and app is unprivileged', () => {
   assert.match(unit, /^EnvironmentFile=\/etc\/svog\/svog.env$/m);
   assert.match(unit, /^ExecStartPre=\+\/opt\/svog\/scripts\/check-storage.sh$/m);
   for (const mode of ['local', 'sd']) assert.match(readFileSync(join(root, `deploy/systemd/svog-backup-${mode}.timer`), 'utf8'), /^Persistent=true$/m);
+});
+test('report resync requires both explicit maintenance confirmations before doing work', () => {
+  const script = join(root, 'deploy/scripts/resync-reports.sh');
+  for (const args of [[], ['/tmp/receiver.json'], ['/tmp/receiver.json', '--receiver-stopped'], ['/tmp/receiver.json', '--confirm-authoritative-state', '--receiver-stopped']]) {
+    const r = spawnSync(bash, [script, ...args], { encoding: 'utf8' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /Usage: resync-reports/);
+  }
+});
+test('maintenance CLI inherits sync secret without placing it in process arguments', () => {
+  const secret = 'fixture-secret-' + 'a'.repeat(40);
+  const r = run(`SVOG_RELEASE=${'a'.repeat(40)}; SVOG_MODE=local; SVOG_DATABASE=/var/lib/svog/database/svog.db; SVOG_UPLOADS_DIR=/var/lib/svog/uploads; SVOG_IDEMPOTENCY_KEY_FILE=/etc/svog/idempotency.key; SVOG_SYNC_DIRECTORY=/var/lib/svog/exports/reports; SVOG_SYNC_SOURCE_ID=svog-test; SVOG_SYNC_SECRET='${secret}'; runuser() { [[ $SVOG_SYNC_SECRET == '${secret}' && $SVOG_SYNC_SOURCE_ID == svog-test ]]; for argument in "$@"; do [[ $argument != *'${secret}'* ]] || return 7; done; printf 'safe-environment'; }; app_cli resync --receiver-snapshot /fixture/receiver.json --receiver-stopped --confirm-authoritative-state`);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'safe-environment');
+  assert.doesNotMatch(r.stderr, new RegExp(secret));
 });
