@@ -15,7 +15,7 @@
     "build": "npm run build -w @svog/shared && npm run build -w @svog/sync && npm run build -w @svog/api && npm run build -w @svog/web",
     "start": "node apps/api/dist/main.js",
     "dev": "npm run build -w @svog/shared && npm run build -w @svog/sync && tsx watch apps/api/src/main.ts",
-    "test": "npm run test:shared && npm run test:api && npm run test:web && npm run test -w @svog/sync && node --test deploy/tests/operations.test.mjs",
+    "test": "npm run test:shared && npm run test:api && npm run test:web && npm run test -w @svog/sync && node --test deploy/tests/*.test.mjs",
     "test:shared": "tsx --test packages/shared/tests/*.test.ts",
     "test:api": "npm run test -w @svog/api",
     "test:e2e": "playwright test",

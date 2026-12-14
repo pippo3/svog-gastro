@@ -3,5 +3,5 @@ Description=SVOG daily UUID-verified SD backup
 
 [Service]
 Type=oneshot
-ExecStart=/opt/svog/scripts/backup.sh sd
+ExecStart=/opt/svog-gastro/scripts/backup.sh sd
 UMask=0077

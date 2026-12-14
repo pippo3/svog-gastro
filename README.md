@@ -1,4 +1,4 @@
-﻿# SVOG Gastro
+# SVOG Gastro
 
 Digitale Getränke- und Speisenverwaltung für den SV OG Kaufungen 1951 e.V.
 
@@ -30,7 +30,7 @@ Für einen lokalen Testserver nach dem Build:
 npm start
 ```
 
-Der Server startet lokal unter http://127.0.0.1:8080 und legt eine leere Entwicklungsdatenbank unter `data/` an. Ein lokales Vorstandskonto wird mit `npm run admin:create -- --username vorstand --display-name Vorstand --role board --password-stdin` und Passwort über Standardeingabe angelegt. Die Produktionskonfiguration liegt später außerhalb des Repositories unter `/etc/svog/`. Es gibt keine voreingestellten Benutzer oder Passwörter; ein erstes Vorstandskonto wird mit der Verwaltungs-CLI angelegt, siehe Betriebsanleitung.
+Der Server startet lokal unter http://127.0.0.1:8080 und legt eine leere Entwicklungsdatenbank unter `data/` an. Ein lokales Vorstandskonto wird mit `npm run admin:create -- --username vorstand --display-name Vorstand --role board --password-stdin` und Passwort über Standardeingabe angelegt. Die Produktionskonfiguration liegt später außerhalb des Repositories unter `/etc/svog-gastro/`. Es gibt keine voreingestellten Benutzer oder Passwörter; ein erstes Vorstandskonto wird mit der Verwaltungs-CLI angelegt, siehe Betriebsanleitung.
 
 ## Raspberry Pi
 

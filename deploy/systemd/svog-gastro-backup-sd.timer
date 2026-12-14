@@ -5,7 +5,7 @@ Description=SVOG daily SD backup (retain 30 days)
 OnCalendar=*-*-* 04:15:00
 Persistent=true
 RandomizedDelaySec=300
-Unit=svog-backup-sd.service
+Unit=svog-gastro-backup-sd.service
 
 [Install]
 WantedBy=timers.target

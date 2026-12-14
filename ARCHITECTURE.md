@@ -67,23 +67,33 @@ Der geschützte Onlinebereich bietet ausschließlich Ansicht und Download. Keine
 
 ## 7. Deployment und Wiederherstellung
 
+Aktueller Betreiberentscheid vom 14.12.2026: frisches System ausschließlich auf
+microSD, ohne NVMe und vorläufig ohne unabhängiges Sicherungsziel. Dieses Risiko
+ist ausdrücklich akzeptiert. Root-UUID, ext4, SD-Modus, Schreibbarkeit einschließlich
+`emergency_ro` und mindestens 512 MiB freier Platz werden vor Dienststart geprüft;
+der Speicherwatchdog stoppt den Dienst bei einem Fehler. Die Bindung liegt root-eigen
+mit Modus 0600 unter `/etc/svog-gastro/storage.json`. Lokale stündliche Sicherungen
+bleiben aktiviert; der Timer für ein zusätzliches Medium bleibt deaktiviert.
+Details und Installationsparameter: [Betriebsanleitung](docs/operations/README.md).
+
+
 | Pfad auf dem Pi | Inhalt |
 | --- | --- |
-| `/opt/svog/app/` | Ausgeliefertes Release |
-| `/opt/svog/scripts/` | Installations-, Update- und Restore-Skripte |
-| `/etc/svog/` | Geschützte Konfiguration und Zugangsdaten |
-| `/var/lib/svog/database/svog.db` | Lokale Datenbank |
-| `/var/lib/svog/uploads/` | Profil- und Artikelbilder |
-| `/var/lib/svog/exports/` | Temporäre Auswertungen |
-| `/var/backups/svog/` | Lokale Zwischenstände |
+| `/opt/svog-gastro/app/` | Ausgeliefertes Release |
+| `/opt/svog-gastro/scripts/` | Installations-, Update- und Restore-Skripte |
+| `/etc/svog-gastro/` | Geschützte Konfiguration und Zugangsdaten |
+| `/var/lib/svog-gastro/database/svog.db` | Lokale Datenbank |
+| `/var/lib/svog-gastro/uploads/` | Profil- und Artikelbilder |
+| `/var/lib/svog-gastro/exports/` | Temporäre Auswertungen |
+| `/var/backups/svog-gastro/` | Lokale Zwischenstände |
 | `/mnt/svog-backup/` | Freigegebene, als ext4 formatierte SD-Karte für zusätzliche lokale Sicherungen; per UUID eingebunden |
 
 GitHub versioniert Code, Lockfiles, Migrationen, Tests und Betriebsdateien. Repository-URL und Einrichtung gehören ins README. Die lokale Remote-Konfiguration bestimmt das Push-Ziel. Keine echten Vereinsdaten, SQLite-Dateien inklusive WAL und SHM, Fotos, Backups oder Secrets einchecken.
 
 - **Installation** · Ein versioniertes Release aus GitHub oder einem vorbereiteten Offline-Paket einspielen. Node-Version und Abhängigkeiten festlegen. Native Module für Linux ARM64 und die passende Node-Version bereitstellen. Auf einem zweiten Pi ohne Internet testen.
 - **Update** · Vorher konsistente Sicherung erstellen. Schreibzugriffe pausieren, Migrationen ausführen, Dienst starten und Healthcheck prüfen. Bei inkompatiblem Schema vorherigen Datenstand und passendes Release gemeinsam wiederherstellen, bevor neue Buchungen zugelassen werden.
-- **Backup** · SQLite-Backup-API oder `.backup` verwenden. Datenbank, zugehörige Uploads, Konfiguration und Release-Version als zusammengehörigen Stand sichern. Sicherung mit `PRAGMA integrity_check` und `PRAGMA foreign_key_check` prüfen. Das Mount und die erwartete UUID des Sicherungsdatenträgers vor dem Kopieren verifizieren; bei fehlender SD-Karte keine Sicherungen in das leere Mount-Verzeichnis auf der NVMe schreiben. Die SD-Karte wird nur nach bestätigtem NVMe-Boot und Prüfung von Root- und Bootpartition formatiert. Fehler sichtbar melden.
-- **Vorgeschlagener Rhythmus** · Stündlich auf der NVMe für 48 Stunden, täglich zusätzlich auf der SD-Karte für 30 Tage, zusätzlich vor Updates. Eine weitere Sicherung außerhalb des Raspberry Pi bleibt separat vorzusehen. Bei ausgeschaltetem Pi fällige Sicherungen beim Start nachholen. Vor dem Abschalten nach einem Vereinstag eine externe Sicherung anstoßen. Externe Kopien verschlüsseln und Schlüssel getrennt verwahren.
+- **Backup** · SQLite-Backup-API oder `.backup` verwenden. Datenbank, zugehörige Uploads, Konfiguration und Release-Version als zusammengehörigen Stand sichern. Sicherung mit `PRAGMA integrity_check` und `PRAGMA foreign_key_check` prüfen. Das Mount und die erwartete UUID des Sicherungsdatenträgers vor dem Kopieren verifizieren; bei fehlender SD-Karte keine Sicherungen in das leere Mount-Verzeichnis auf der NVMe schreiben. Die Systemkarte wird niemals als unabhängiges Sicherungsmedium verwendet oder durch die Betriebsskripte formatiert. Fehler sichtbar melden.
+- **Vorgeschlagener Rhythmus** · Stündlich auf dem Systemdatenträger für 48 Stunden; bei zusätzlich eingerichtetem, unabhängigem Medium täglich für 30 Tage, zusätzlich vor Updates. Eine weitere Sicherung außerhalb des Raspberry Pi bleibt separat vorzusehen. Bei ausgeschaltetem Pi fällige Sicherungen beim Start nachholen. Vor dem Abschalten nach einem Vereinstag eine externe Sicherung anstoßen. Externe Kopien verschlüsseln und Schlüssel getrennt verwahren.
 - **Restore** · Auf einem frischen Pi das passende Release installieren, Dienst stoppen, Daten und Rechte wiederherstellen, Integrität und Kontensummen prüfen. Danach Dienst starten und Anmeldung, Buchung und Bericht mit Testdaten prüfen. Wiederherstellung regelmäßig proben.
 
 ## 8. Freigabe und Änderungen

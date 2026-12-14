@@ -6,7 +6,7 @@ require_root; load_config; lock_operations
 [[ $(stat -c %s "$1") -le 16777216 ]] || die 'Receiver snapshot is too large.'
 [[ -n ${SVOG_SYNC_SOURCE_ID:-} && -n ${SVOG_SYNC_SECRET:-} ]] || die 'Existing sync source and secret are required.'
 # Keep the offline receiver evidence immutable while the CLI validates it.
-staging=$(mktemp -d /opt/svog/.resync-XXXXXX)
+staging=$(mktemp -d /opt/svog-gastro/.resync-XXXXXX)
 chown root:svog "$staging"
 chmod 0750 "$staging"
 install -o root -g svog -m 0640 "$1" "$staging/receiver.json"

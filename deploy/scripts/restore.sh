@@ -7,7 +7,7 @@ bundle=$(realpath -e -- "$1")
 [[ $bundle == /* && $bundle != / ]] || die 'Invalid bundle path.'
 # Validate a root-owned immutable copy, so the app user cannot change a checked
 # backup between validation and replacement of live data/configuration.
-staging=$(mktemp -d /opt/svog/.restore-XXXXXX)
+staging=$(mktemp -d /opt/svog-gastro/.restore-XXXXXX)
 cp -a -- "$bundle" "$staging/bundle"
 [[ -z $(find "$staging" -type l -print -quit) ]] || die 'Restore source contains a symlink.'
 chown -R root:svog "$staging"
@@ -23,7 +23,7 @@ old=$(readlink -f "$APP")
 pause_service
 prior="$LOCAL_BACKUPS/backup-$(date -u +%Y%m%dT%H%M%SZ)-prerestore-$$"
 restore_failed() {
-  systemctl stop svog.service || printf 'WARNING: failed to stop service; isolate device and inspect immediately.\n' >&2
+  systemctl stop svog-gastro.service || printf 'WARNING: failed to stop service; isolate device and inspect immediately.\n' >&2
   printf 'Restore interrupted: previous data: %s; inspect service state before continuing.\n' "$prior" >&2
 }
 trap restore_failed ERR
@@ -35,7 +35,7 @@ install -o root -g svog -m 0640 "$bundle/config/idempotency.key" "$SVOG_IDEMPOTE
 load_config
 probe_release
 remove_probe
-systemctl start svog.service
-/opt/svog/scripts/healthcheck.sh
+systemctl start svog-gastro.service
+/opt/svog-gastro/scripts/healthcheck.sh
 rm -rf -- "$staging"
 printf 'Restore complete. Previous code: %s; previous data: %s\n' "$old" "$prior"

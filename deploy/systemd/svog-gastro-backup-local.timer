@@ -5,7 +5,7 @@ Description=SVOG hourly backup (retain 48 hours)
 OnCalendar=hourly
 Persistent=true
 RandomizedDelaySec=120
-Unit=svog-backup-local.service
+Unit=svog-gastro-backup-local.service
 
 [Install]
 WantedBy=timers.target

@@ -3,7 +3,10 @@ source "$(dirname "$(readlink -f "$0")")/common.sh"
 require_root; load_config; lock_operations
 mode=${1:-local}
 [[ $mode == local || $mode == sd || $mode == external ]] || die 'Usage: backup.sh [local|sd|external]'
-if [[ $mode == sd ]]; then check_sd; fi
+if [[ $mode == sd ]]; then
+  [[ $SVOG_BACKUP_MODE == separate-sd ]] || die 'No independent SD backup configured.'
+  check_sd
+fi
 pause_service
 trap resume_service EXIT
 target="$LOCAL_BACKUPS/backup-$(date -u +%Y%m%dT%H%M%SZ)-$$"
@@ -25,11 +28,11 @@ if [[ $mode == sd ]]; then
   )
 fi
 if [[ $mode == external ]]; then
-  [[ -f /etc/svog/restic.env && ! -L /etc/svog/restic.env && $(stat -c %u /etc/svog/restic.env) == 0 && $(stat -c %a /etc/svog/restic.env) == 600 ]] || die 'Configure root:root 0600 restic.env first.'
+  [[ -f /etc/svog-gastro/restic.env && ! -L /etc/svog-gastro/restic.env && $(stat -c %u /etc/svog-gastro/restic.env) == 0 && $(stat -c %a /etc/svog-gastro/restic.env) == 600 ]] || die 'Configure root:root 0600 restic.env first.'
   while IFS='=' read -r key value; do
     [[ -z $key || $key == \#* ]] && continue
     case $key in RESTIC_REPOSITORY|RESTIC_PASSWORD_FILE|RESTIC_REST_USERNAME|RESTIC_REST_PASSWORD) export "$key=$value";; *) die 'Unknown restic setting.';; esac
-  done < /etc/svog/restic.env
+  done < /etc/svog-gastro/restic.env
   [[ -n ${RESTIC_REPOSITORY:-} && -f ${RESTIC_PASSWORD_FILE:-/nonexistent} ]] || die 'Missing external repository/password file.'
   case $RESTIC_REPOSITORY in sftp:*|rest:https://*) ;; *) die 'External backup requires an SFTP or HTTPS restic repository.';; esac
   [[ $(stat -c %u "$RESTIC_PASSWORD_FILE") == 0 && $(stat -c %a "$RESTIC_PASSWORD_FILE") == 600 ]] || die 'Restic password file must be root-owned 0600.'

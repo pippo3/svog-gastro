@@ -1,8 +1,8 @@
 [Unit]
 Description=SVOG coherent hourly local backup
-After=svog.service
+After=svog-gastro.service
 
 [Service]
 Type=oneshot
-ExecStart=/opt/svog/scripts/backup.sh local
+ExecStart=/opt/svog-gastro/scripts/backup.sh local
 UMask=0077
