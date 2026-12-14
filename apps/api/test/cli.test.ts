@@ -55,6 +55,7 @@ function fixture(withReports = true) {
   instance.close();
   const env = {
     ...process.env,
+    SVOG_SERVICE_STOPPED: '0',
     SVOG_SYNC_DIRECTORY: reports,
     SVOG_IDEMPOTENCY_KEY_FILE: db + '.idempotency.key',
     SVOG_DATABASE: db,
