@@ -26,6 +26,27 @@
           },
           "configurations": {
             "production": {
+              "aot": true,
+              "sourceMap": false,
+              "extractLicenses": true,
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "750kB",
+                  "maximumError": "850kB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "8kB",
+                  "maximumError": "12kB"
+                },
+                {
+                  "type": "bundle",
+                  "name": "styles",
+                  "maximumWarning": "70kB",
+                  "maximumError": "80kB"
+                }
+              ],
               "outputHashing": "all",
               "optimization": {
                 "scripts": true,

@@ -24,7 +24,8 @@
     "db:migrate": "tsx apps/api/src/cli.ts migrate",
     "db:backup": "tsx apps/api/src/cli.ts backup",
     "db:restore": "tsx apps/api/src/cli.ts restore",
-    "test:web": "tsx --test apps/web/test/*.test.ts"
+    "test:web": "tsx --test apps/web/test/*.test.ts",
+    "check:web-docs": "node tools/check-web-docs.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

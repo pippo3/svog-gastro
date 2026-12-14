@@ -4,7 +4,10 @@
   "private": true,
   "scripts": {
     "start": "ng serve --host 127.0.0.1 --port 4200",
-    "build": "ng build"
+    "build": "ng build",
+    "build:dev": "ng build --configuration development",
+    "build:prod": "ng build --configuration production",
+    "build:stats": "ng build --configuration production --stats-json"
   },
   "dependencies": {
     "@angular/animations": "21.2.27",
