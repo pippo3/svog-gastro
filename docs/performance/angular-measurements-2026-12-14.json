@@ -1,0 +1,497 @@
+{
+  "baseline": {
+    "build": {
+      "node": "v24.24.0",
+      "initial": {
+        "bytes": 1390132,
+        "gzip": 356912,
+        "brotli": 353705
+      },
+      "files": [
+        {
+          "name": "main-K6NP5O7P.js",
+          "bytes": 1163926,
+          "gzip": 291005,
+          "brotli": 285641,
+          "initial": true
+        },
+        {
+          "name": "chunk-76TC3XIV.js",
+          "bytes": 67780,
+          "gzip": 19829,
+          "brotli": 20595,
+          "initial": false
+        },
+        {
+          "name": "chunk-ES56RG5N.js",
+          "bytes": 154680,
+          "gzip": 50831,
+          "brotli": 52045,
+          "initial": true
+        },
+        {
+          "name": "chunk-ZLFW4QIW.js",
+          "bytes": 887460,
+          "gzip": 329052,
+          "brotli": 320015,
+          "initial": false
+        },
+        {
+          "name": "chunk-KBGKSMLC.js",
+          "bytes": 854705,
+          "gzip": 465083,
+          "brotli": 377251,
+          "initial": false
+        },
+        {
+          "name": "chunk-D5CZ3F2L.js",
+          "bytes": 7492,
+          "gzip": 2602,
+          "brotli": 2654,
+          "initial": false
+        },
+        {
+          "name": "chunk-IHGAX6PN.js",
+          "bytes": 7610,
+          "gzip": 2850,
+          "brotli": 2919,
+          "initial": true
+        },
+        {
+          "name": "chunk-AY4LCFTV.js",
+          "bytes": 720,
+          "gzip": 383,
+          "brotli": 366,
+          "initial": true
+        },
+        {
+          "name": "styles-NMMOHVSE.css",
+          "bytes": 63196,
+          "gzip": 11843,
+          "brotli": 12734,
+          "initial": true
+        }
+      ],
+      "media": [
+        {
+          "name": "bricolage-grotesque-latin-ext-wght-normal-EMW626ZA.woff2",
+          "bytes": 18668
+        },
+        {
+          "name": "bricolage-grotesque-latin-wght-normal-HY2A4V5R.woff2",
+          "bytes": 41344
+        },
+        {
+          "name": "bricolage-grotesque-vietnamese-wght-normal-S2S5QD6B.woff2",
+          "bytes": 8608
+        },
+        {
+          "name": "inter-cyrillic-ext-wght-normal-IYF56FF6.woff2",
+          "bytes": 25960
+        },
+        {
+          "name": "inter-cyrillic-wght-normal-JEOLYBOO.woff2",
+          "bytes": 18748
+        },
+        {
+          "name": "inter-greek-ext-wght-normal-EOVOK2B5.woff2",
+          "bytes": 11232
+        },
+        {
+          "name": "inter-greek-wght-normal-IRE366VL.woff2",
+          "bytes": 18996
+        },
+        {
+          "name": "inter-latin-ext-wght-normal-HA22NDSG.woff2",
+          "bytes": 85068
+        },
+        {
+          "name": "inter-latin-wght-normal-NRMW37G5.woff2",
+          "bytes": 48256
+        },
+        {
+          "name": "inter-vietnamese-wght-normal-CE5GGD3W.woff2",
+          "bytes": 10252
+        },
+        {
+          "name": "primeicons-4GST5W3O.woff2",
+          "bytes": 35148
+        },
+        {
+          "name": "primeicons-DHQU4SEP.svg",
+          "bytes": 342525
+        },
+        {
+          "name": "primeicons-GEFHGEHP.ttf",
+          "bytes": 84980
+        },
+        {
+          "name": "primeicons-P53SE5CV.woff",
+          "bytes": 85056
+        },
+        {
+          "name": "primeicons-RSSEDYLY.eot",
+          "bytes": 85156
+        }
+      ]
+    },
+    "browser": {
+      "label": "baseline",
+      "node": "v24.24.0",
+      "browser": "159.0.4402.55",
+      "viewport": "1280x800",
+      "people": 25,
+      "articles": 15,
+      "runs": [
+        {
+          "navigation": [
+            {
+              "cache": "cold",
+              "readyMs": 1051,
+              "transferBytes": 2019397,
+              "encodedBodyBytes": 2016097,
+              "scriptAndStyleTransferBytes": 1391632
+            },
+            {
+              "cache": "warm",
+              "readyMs": 242.30000001192093,
+              "transferBytes": 8426,
+              "encodedBodyBytes": 5670,
+              "scriptAndStyleTransferBytes": 1500
+            }
+          ],
+          "quantityMs": [
+            7.899999976158142,
+            35.5,
+            9.099999994039536,
+            16.200000017881393,
+            16,
+            16.899999976158142,
+            14.700000017881393,
+            16.599999994039536,
+            15.199999988079071,
+            13.799999982118607
+          ]
+        },
+        {
+          "navigation": [
+            {
+              "cache": "cold",
+              "readyMs": 248.30000001192093,
+              "transferBytes": 2019397,
+              "encodedBodyBytes": 2016097,
+              "scriptAndStyleTransferBytes": 1391632
+            },
+            {
+              "cache": "warm",
+              "readyMs": 126.19999998807907,
+              "transferBytes": 8426,
+              "encodedBodyBytes": 5670,
+              "scriptAndStyleTransferBytes": 1500
+            }
+          ],
+          "quantityMs": [
+            5.5,
+            10,
+            15.5,
+            15.699999988079071,
+            15.799999982118607,
+            16.899999976158142,
+            15.400000005960464,
+            16.599999994039536,
+            15.699999988079071,
+            15.099999994039536
+          ]
+        },
+        {
+          "navigation": [
+            {
+              "cache": "cold",
+              "readyMs": 264.90000000596046,
+              "transferBytes": 2019397,
+              "encodedBodyBytes": 2016097,
+              "scriptAndStyleTransferBytes": 1391632
+            },
+            {
+              "cache": "warm",
+              "readyMs": 154.40000000596046,
+              "transferBytes": 8426,
+              "encodedBodyBytes": 5670,
+              "scriptAndStyleTransferBytes": 1500
+            }
+          ],
+          "quantityMs": [
+            7,
+            7.4000000059604645,
+            15.5,
+            16.5,
+            15.799999982118607,
+            16.69999998807907,
+            15.700000017881393,
+            16.80000001192093,
+            14.799999982118607,
+            16.100000023841858
+          ]
+        }
+      ]
+    }
+  },
+  "after": {
+    "build": {
+      "node": "v24.24.0",
+      "initial": {
+        "bytes": 636702,
+        "gzip": 161795,
+        "brotli": 165170
+      },
+      "files": [
+        {
+          "name": "main-EG54ZFC5.js",
+          "bytes": 170555,
+          "gzip": 33608,
+          "brotli": 35480,
+          "initial": true
+        },
+        {
+          "name": "chunk-5DJMPMHY.js",
+          "bytes": 67780,
+          "gzip": 19829,
+          "brotli": 20594,
+          "initial": false
+        },
+        {
+          "name": "chunk-ZLFW4QIW.js",
+          "bytes": 887460,
+          "gzip": 329052,
+          "brotli": 320015,
+          "initial": false
+        },
+        {
+          "name": "chunk-KBGKSMLC.js",
+          "bytes": 854705,
+          "gzip": 465083,
+          "brotli": 377251,
+          "initial": false
+        },
+        {
+          "name": "chunk-5DGU6Z72.js",
+          "bytes": 7520,
+          "gzip": 2613,
+          "brotli": 2654,
+          "initial": false
+        },
+        {
+          "name": "chunk-EJ2L4FCY.js",
+          "bytes": 763642,
+          "gzip": 199911,
+          "brotli": 196480,
+          "initial": false
+        },
+        {
+          "name": "chunk-E2TNYJ7B.js",
+          "bytes": 233340,
+          "gzip": 60001,
+          "brotli": 59347,
+          "initial": true
+        },
+        {
+          "name": "chunk-725OEDFE.js",
+          "bytes": 161288,
+          "gzip": 53114,
+          "brotli": 54308,
+          "initial": true
+        },
+        {
+          "name": "chunk-Z4O6ZZA7.js",
+          "bytes": 0,
+          "gzip": 20,
+          "brotli": 1,
+          "initial": false
+        },
+        {
+          "name": "chunk-GBWVA5JA.js",
+          "bytes": 7603,
+          "gzip": 2846,
+          "brotli": 2935,
+          "initial": true
+        },
+        {
+          "name": "chunk-AY4LCFTV.js",
+          "bytes": 720,
+          "gzip": 383,
+          "brotli": 366,
+          "initial": true
+        },
+        {
+          "name": "styles-NMMOHVSE.css",
+          "bytes": 63196,
+          "gzip": 11843,
+          "brotli": 12734,
+          "initial": true
+        }
+      ],
+      "media": [
+        {
+          "name": "bricolage-grotesque-latin-ext-wght-normal-EMW626ZA.woff2",
+          "bytes": 18668
+        },
+        {
+          "name": "bricolage-grotesque-latin-wght-normal-HY2A4V5R.woff2",
+          "bytes": 41344
+        },
+        {
+          "name": "bricolage-grotesque-vietnamese-wght-normal-S2S5QD6B.woff2",
+          "bytes": 8608
+        },
+        {
+          "name": "inter-cyrillic-ext-wght-normal-IYF56FF6.woff2",
+          "bytes": 25960
+        },
+        {
+          "name": "inter-cyrillic-wght-normal-JEOLYBOO.woff2",
+          "bytes": 18748
+        },
+        {
+          "name": "inter-greek-ext-wght-normal-EOVOK2B5.woff2",
+          "bytes": 11232
+        },
+        {
+          "name": "inter-greek-wght-normal-IRE366VL.woff2",
+          "bytes": 18996
+        },
+        {
+          "name": "inter-latin-ext-wght-normal-HA22NDSG.woff2",
+          "bytes": 85068
+        },
+        {
+          "name": "inter-latin-wght-normal-NRMW37G5.woff2",
+          "bytes": 48256
+        },
+        {
+          "name": "inter-vietnamese-wght-normal-CE5GGD3W.woff2",
+          "bytes": 10252
+        },
+        {
+          "name": "primeicons-4GST5W3O.woff2",
+          "bytes": 35148
+        },
+        {
+          "name": "primeicons-DHQU4SEP.svg",
+          "bytes": 342525
+        },
+        {
+          "name": "primeicons-GEFHGEHP.ttf",
+          "bytes": 84980
+        },
+        {
+          "name": "primeicons-P53SE5CV.woff",
+          "bytes": 85056
+        },
+        {
+          "name": "primeicons-RSSEDYLY.eot",
+          "bytes": 85156
+        }
+      ]
+    },
+    "browser": {
+      "label": "after",
+      "node": "v24.24.0",
+      "browser": "159.0.4402.55",
+      "viewport": "1280x800",
+      "people": 25,
+      "articles": 15,
+      "runs": [
+        {
+          "navigation": [
+            {
+              "cache": "cold",
+              "readyMs": 380.19999998807907,
+              "transferBytes": 795140,
+              "encodedBodyBytes": 791540,
+              "scriptAndStyleTransferBytes": 167324
+            },
+            {
+              "cache": "warm",
+              "readyMs": 137.2999999821186,
+              "transferBytes": 6026,
+              "encodedBodyBytes": 295993,
+              "scriptAndStyleTransferBytes": 0
+            }
+          ],
+          "quantityMs": [
+            268.39999997615814,
+            6,
+            11.799999982118607,
+            27.599999994039536,
+            6,
+            12.400000005960464,
+            15.400000005960464,
+            16.19999998807907,
+            15.100000023841858,
+            14.400000005960464
+          ]
+        },
+        {
+          "navigation": [
+            {
+              "cache": "cold",
+              "readyMs": 386,
+              "transferBytes": 795140,
+              "encodedBodyBytes": 791540,
+              "scriptAndStyleTransferBytes": 167324
+            },
+            {
+              "cache": "warm",
+              "readyMs": 108.7000000178814,
+              "transferBytes": 6026,
+              "encodedBodyBytes": 295993,
+              "scriptAndStyleTransferBytes": 0
+            }
+          ],
+          "quantityMs": [
+            7.200000017881393,
+            10.300000011920929,
+            15.900000005960464,
+            15.800000011920929,
+            15.5,
+            15.699999988079071,
+            15.5,
+            16.299999982118607,
+            16.099999994039536,
+            15
+          ]
+        },
+        {
+          "navigation": [
+            {
+              "cache": "cold",
+              "readyMs": 259.30000001192093,
+              "transferBytes": 795140,
+              "encodedBodyBytes": 791540,
+              "scriptAndStyleTransferBytes": 167324
+            },
+            {
+              "cache": "warm",
+              "readyMs": 121.5,
+              "transferBytes": 6026,
+              "encodedBodyBytes": 295993,
+              "scriptAndStyleTransferBytes": 0
+            }
+          ],
+          "quantityMs": [
+            17.19999998807907,
+            15,
+            16.69999998807907,
+            16.299999982118607,
+            15.900000005960464,
+            16.299999982118607,
+            16.69999998807907,
+            15.400000005960464,
+            16.200000017881393,
+            15.400000005960464
+          ]
+        }
+      ]
+    }
+  }
+}

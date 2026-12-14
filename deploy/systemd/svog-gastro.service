@@ -1,0 +1,28 @@
+[Unit]
+Description=SV OG Kaufungen local club application
+After=local-fs.target
+RequiresMountsFor=/var/lib/svog-gastro/database /var/lib/svog-gastro/uploads
+
+[Service]
+Type=simple
+User=svog
+Group=svog
+WorkingDirectory=/opt/svog-gastro/app
+Environment=SVOG_SYNC_DIRECTORY=/var/lib/svog-gastro/exports/reports
+EnvironmentFile=/etc/svog-gastro/svog.env
+ExecStartPre=+/opt/svog-gastro/scripts/check-storage.sh
+ExecStart=/usr/local/bin/node /opt/svog-gastro/app/apps/api/dist/main.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/svog-gastro/database /var/lib/svog-gastro/uploads /var/lib/svog-gastro/exports
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

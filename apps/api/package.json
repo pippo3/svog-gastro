@@ -1,0 +1,27 @@
+{
+  "name": "@svog/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@svog/shared": "1.0.0",
+    "@svog/sync": "1.0.0",
+    "better-sqlite3": "13.2.0",
+    "compression": "1.8.2",
+    "drizzle-orm": "0.45.4",
+    "express": "5.3.0",
+    "helmet": "9.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "7.6.13",
+    "@types/compression": "1.8.1",
+    "@types/express": "5.0.6",
+    "@types/supertest": "6.0.3",
+    "supertest": "7.3.2"
+  }
+}

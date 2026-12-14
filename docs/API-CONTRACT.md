@@ -1,0 +1,43 @@
+# API-Vertrag Version 1
+
+Alle Routen liegen unter `/api/v1`, außer `/health`. Geldbeträge sind ganze Eurocent, Zeiten UTC, Berichtstage Europe/Berlin. `State` und die Rechenregeln aus `@svog/shared` entsprechen dem bisherigen Domain-Modell, aber ohne PIN-Prüfwerte. `Person.hasPin?:boolean` ist nur eine Zugangsstatusanzeige. Keine produktiven Beispieldaten.
+
+Antwortfehler: `{error:{code:string,message:string,retryAfter?:number}}` mit passendem HTTP-Status. Mutationen benötigen `Content-Type: application/json`, `X-SVOG-Request: 1`, gleiche Origin und für angemeldete Aktionen `X-CSRF-Token`. Buchungen, Gäste, Zahlungen und Korrekturen benötigen `Idempotency-Key` (16–128 Zeichen). Gleicher Schlüssel/gleicher Inhalt liefert das ursprüngliche Ergebnis; abweichender Inhalt ergibt 409.
+
+## Öffentliche Erfassung und Sitzungen
+
+- `GET /bootstrap` → `{state:State,admin:AdminUser|null,csrfToken?:string,mode:'local'|'reports',serverTime:string,snapshotAt?:string}`. Ohne Adminsitzung ausschließlich Namen/Typ/hasPin und aktive Artikel, keine Mitgliedsnummern/Kontodaten. Mit gültiger Adminsitzung Verwaltungsdaten. `AdminUser={id,username,displayName,role:'cashier'|'board'|'viewer'}`.
+- `POST /guests` `{first,last,memberNumber?,pin?}` → `{result:Person,state:State}` (öffentliche Auswahl). Bei Mitgliedsnummer PIN aus letzten vier Ziffern, sonst eigener vierstelliger PIN. `kind` ist immer guest.
+- `POST /bookings` `{personId,items:[{articleId,quantity}],expectedPrices?:Record<string,number>}` → `{result:Booking,state:State}`. Preise ausschließlich serverseitig; Preisabweichung zu expectedPrices ist 409. Keine Erfolgsmeldung vor Commit.
+- `POST /auth/login` `{username,password}` → `{user:AdminUser,csrfToken:string,state:State}` mit HttpOnly-Sitzungscookie.
+- `POST /auth/logout` → `{ok:true}`; Sitzung wirklich invalidieren.
+- `POST /auth/password` `{oldPassword,newPassword}` → `{ok:true}`; mindestens zwölf Zeichen, andere Sitzungen invalidieren.
+- `POST /account/login` `{personId,pin}` → `{personId,state:State,expiresAt:string,csrfToken:string}` mit separatem HttpOnly-Cookie. State enthält nur Kontodaten dieser Person und sonst öffentliche Auswahl. 5 Fehlversuche sperren mindestens 30 Sekunden, serverseitig persistent; zusätzliche IP-Limits.
+- `GET /account/state` → `{personId,state:State,expiresAt:string,csrfToken:string}` für aktuelle persönliche Sitzung.
+- `POST /account/logout` → `{ok:true}`; Sitzung invalidieren.
+- `POST /account/pin` `{oldPin,newPin}` → `{ok:true}`; aktuellen PIN erneut prüfen, alle persönlichen Sitzungen invalidieren.
+
+## Verwaltung (cashier/board, viewer ausschließlich Lesen der Onlineberichte)
+
+- `GET /admin/state` → `{state:State}`.
+- `POST /people`, `PATCH /people/:id` `{first,last,kind,memberNumber?,pin?,resetPin?}` → `{result:Person,state:State}`. Neue Mitglieder brauchen eine eindeutige Mitgliedsnummer. Nummernänderung erhält bestehenden PIN, sofern resetPin nicht ausdrücklich true ist.
+- `POST /articles`, `PATCH /articles/:id` `{name,size,category,price,active?,art?}` → `{result:Article,state:State}`. Historische Positionen bleiben unverändert.
+- `POST /payments` `{personId,amount,method:'cash'|'bank',receivedOn:'YYYY-MM-DD'}` → `{result:Payment,state:State}`. Actor aus Sitzung. Keine Überzahlung/Vorauszahlung/Zukunftsdaten.
+- `POST /payments/:id/reversal` `{note}` → `{state:State}`; Original und Reversal bleiben in Datenbank/Audit, State enthält nur wirksame Zahlungen.
+- `POST /bookings/:id/correction` `{quantities:number[]|null,note}` → `{result:Booking|null,state:State}`; Original erhalten, Korrekturpreise unverändert, Guthaben verhindern.
+- `GET /reports/monthly?month=YYYY-MM` → `MonthlyReceipt` aus shared, mit serverseitigem createdBy. Bargeldhauptsumme und separate Überweisungsanlage. PDF wird lokal mit diesen Daten erzeugt.
+- `GET /admin/audit?limit=100` → `{events:[{id,at,actor,action,entityId,reason?}]}`; keine PINs/Passwörter/Vollinhalte.
+- `GET /admin/users` → `{users:AdminUser[]}`; board.
+- `POST /admin/users` `{username,displayName,password,role:'cashier'|'board'}` → `{user:AdminUser}`; board.
+
+## Betrieb
+
+`createApplication(config)` liefert `{app,database,close}` für Integrationstests. Konfiguration: `SVOG_DATABASE`, `SVOG_HOST` (Entwicklung localhost), `SVOG_PORT` (8080), `SVOG_WEB_ROOT`, `SVOG_MODE` (local/reports), `SVOG_BACKUP_DIR`, optionale HTTPS-`SVOG_SYNC_URL` und `SVOG_SYNC_TOKEN`. Produktive API startet ohne Demoadmin oder automatische Beispieldaten.
+
+CLI: `node apps/api/dist/cli.js migrate`; `create-admin --username NAME --display-name NAME --role board --password-stdin`; `backup --target DIRECTORY`; `restore --backup DIRECTORY`. Backup und Restore benötigen einen gestoppten Anwendungsdienst und `SVOG_SERVICE_STOPPED=1`. `/health` kontrolliert DB und plausible Uhrzeit ohne Secrets/Personendaten.
+
+Sicherungsformat 2 enthält `database/svog.db`, `uploads/`, `reports/`, `config/svog.env`, `config/idempotency.key`, `metadata.json` und `SHA256SUMS`. Das vollständige Berichtsverzeichnis aus `SVOG_SYNC_DIRECTORY` (Standard `/var/lib/svog-gastro/exports/reports`) wird zusammen mit der Datenbank gesichert, einschließlich Ausgangssnapshot, Zustellbestätigung und gegebenenfalls Empfängerstand. `metadata.json` kennzeichnet diesen zusammengehörigen Stand mit `format:2` und `reportsIncluded:true`; auch ein noch leeres Berichtsverzeichnis ist ausdrücklich enthalten. Restore prüft alle Dateien und stellt Datenbank, Uploads und Berichte gemeinsam mit Rücknahme bei einem Austauschfehler wieder her. Konfiguration und Schlüssel stellt anschließend das Betriebswerkzeug mit den vorgesehenen Rechten wieder her. Alte Sicherungen ohne Berichtsstand werden kontrolliert abgewiesen.
+
+Hat ein Onlineempfänger bereits eine höhere Sequenz als die wiederhergestellte Sicherung, bleibt die Übertragung mit HTTP 409 gesperrt. Weder Sender noch Restore erhöhen die Sequenz automatisch oder setzen den Empfänger zurück. Der Betreiber muss den lokalen Datenbestand und die zuletzt bestätigte Veröffentlichung abgleichen und möglichst eine neuere zusammengehörige Sicherung wiederherstellen. Eine neue Synchronisationsquelle oder ein Zurücksetzen des Empfängers ist ein gesonderter, dokumentierter Eingriff nach diesem Abgleich; bis dahin bleibt der letzte gültige Onlinebericht erhalten.
+
+Nach bestätigtem Abgleich kann der Betreiber bei **beiden gestoppten Diensten** `resync --receiver-snapshot DATEI --receiver-stopped --confirm-authoritative-state` ausführen; zusätzlich ist `SVOG_SERVICE_STOPPED=1` erforderlich. Die Datei muss der unveränderte aktuelle Empfängersnapshot sein. Der Befehl prüft dessen Schema und bestehende Quelle, liest die führende lokale Datenbank und erzeugt mit dem unveränderten `SVOG_SYNC_SOURCE_ID` und `SVOG_SYNC_SECRET` einen neuen minimierten Ausgangssnapshot. Seine Sequenz ist `max(lokaler Ausgangsstand, beobachteter Empfängerstand, bisherige lokale Bestätigung)+1`. Als Zustellbestätigung bleibt ausschließlich die tatsächlich beobachtete Empfängersequenz gespeichert; der neue Snapshot bleibt dadurch ausstehend. Die vorherigen Berichtsdateien bleiben in einem Verzeichnis `.before-resync-ZEITSTEMPEL-UUID` erhalten. Der Befehl überträgt nichts, setzt keinen Empfänger zurück und startet keinen Dienst. Für die spätere Wiederaufnahme zuerst den unveränderten Empfänger starten, danach den lokalen Dienst; das Betriebswerkzeug dokumentiert und sichert diesen manuellen Eingriff.

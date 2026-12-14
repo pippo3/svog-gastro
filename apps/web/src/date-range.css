@@ -1,0 +1,28 @@
+/* The original logo stays unchanged; only its presentation surface changes. */
+.sidebar-brand img{background:var(--color-surface);border-radius:8px;padding:4px;width:48px;height:60px;flex-shrink:0}
+.sidebar-collapsed .sidebar-brand{justify-content:center}
+.range-panel{margin-bottom:24px;padding:20px 24px}
+.range-form{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,1fr) minmax(180px,1.3fr) auto;gap:16px;align-items:end}
+.range-form label,.comparison-date-inputs label{margin:0 0 8px;font-size:12px}
+.range-form .field,.comparison-date-inputs .field{font-size:14px;min-height:48px;min-width:0}
+.range-form .button{min-height:48px;padding:12px 20px;font-size:14px}
+.range-caption{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;font-size:12px;color:var(--color-text-secondary);border-top:1px solid var(--color-border);padding-top:16px;margin-top:20px;line-height:1.6}
+.range-caption>span{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.range-caption app-icon i{font-size:15px}
+.range-caption strong{font-weight:600;color:var(--color-primary)}
+.range-caption .pending-dates{color:var(--color-accent-dark)}
+.comparison-date-inputs{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,1fr) minmax(180px,1.3fr) auto;align-items:end;gap:16px;margin-top:20px}
+.comparison-date-inputs p{grid-column:3/5;font-size:12px;color:var(--color-text-secondary);line-height:1.6;padding:8px 0}
+.comparison-date-inputs input:read-only{background:var(--color-soft);color:var(--color-text-secondary)}
+.comparison-panel{margin-bottom:24px}
+.comparison-panel .surface-heading{margin-bottom:12px}
+.comparison-panel table{min-width:620px}
+.comparison-panel th small{display:block;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;margin-top:8px}
+.comparison-panel tbody th,.article-comparison tbody th{font-weight:600;letter-spacing:0;text-transform:none;font-size:13px;white-space:normal}
+.comparison-panel td small{display:block;margin-top:6px;font-size:11px}
+.comparison-panel td{font-variant-numeric:tabular-nums}
+.article-comparison{margin-top:24px}
+.comparison-empty-note{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--color-text-secondary);line-height:1.6;margin:-8px 0 24px}
+.article-comparison table{min-width:640px}
+@media(max-width:1200px){.range-form,.comparison-date-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}.range-form .button{width:100%}.comparison-date-inputs p{grid-column:1/-1;padding:0}.range-panel{padding:20px}}
+@media(max-width:600px){.range-form,.comparison-date-inputs{grid-template-columns:minmax(0,1fr)}.range-panel{padding:16px}.comparison-date-inputs p{grid-column:auto}.range-caption{font-size:11px}.range-form .field,.comparison-date-inputs .field{font-size:13px}.sidebar-brand img{width:44px;height:54px}.comparison-panel{padding:16px}}
