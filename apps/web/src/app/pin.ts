@@ -1,1 +1,1 @@
-export {validPin,memberInitialPin,normalizeMemberNumber} from '@svog/shared';
+export { validPin, memberInitialPin, normalizeMemberNumber } from '@svog/shared';
