@@ -30,7 +30,9 @@ else
   )
 fi
 export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-npm install --global npm@11.21.3
+# Öffentliche Programmdateien müssen auch für den unprivilegierten Buildbenutzer lesbar sein.
+(umask 022; npm install --global npm@11.21.3)
+chmod -R go+rX /usr/local/lib/node_modules/npm
 [[ $(node --version) == v24.24.0 && $(npm --version) == 11.21.3 ]] || exit 1
 
 if ! id svog >/dev/null 2>&1; then
