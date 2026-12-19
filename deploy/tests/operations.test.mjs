@@ -721,7 +721,7 @@ test(
   },
 );
 
-test('accepted update waits for readiness and never restores after LAN activation', () => {
+test('accepted update waits for readiness and never restores after LAN activation', /** Prueft begrenzte Startversuche ohne Rueckrollen bestaetigter Daten. */ () => {
  const source=readFileSync(join(root,'deploy/scripts/update.sh'),'utf8');
  const tail=source.slice(source.indexOf('phase=accepted'));
  const fixture=`set -Eeuo pipefail

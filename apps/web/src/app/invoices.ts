@@ -7,8 +7,14 @@ import { AppStore, requestId } from './app-store.service';
     :host {display:block; min-width:0;}
     .range-form > div {min-width:0;}
     .field {max-width:100%;}
-    .button {max-width:100%; white-space:normal; overflow-wrap:anywhere;}
+    .button {max-width:100%; white-space:normal; overflow-wrap:normal; word-break:normal;}
     .notice {overflow-wrap:anywhere;}
+    .invoice-card {display:block; padding:20px; margin:16px 0; border:1px solid var(--color-border); border-radius:var(--radius); overflow-wrap:anywhere;}
+    .invoice-card-heading {display:flex; flex-wrap:wrap; gap:8px; align-items:baseline;}
+    .invoice-card-heading strong {white-space:nowrap;}
+    .invoice-card p {margin:12px 0; line-height:1.6;}
+    .invoice-card-actions {display:flex; flex-wrap:wrap; gap:12px; align-items:center;}
+    .invoice-card-actions .button {flex:0 1 auto;}
   `]})
 export class InvoicesComponent {
   store = inject(AppStore);
