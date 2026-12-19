@@ -158,6 +158,11 @@ test(
         '3,00 €',
       );
       await page.locator('.public-account-footer .button').click();
+      const billingResponse = await f.api.patch('/api/v1/admin/people/'+f.person.id+'/billing', {headers:{'X-SVOG-Request':'1','X-CSRF-Token':f.csrf},data:{street:'Syntheticstra?e 1',postalCode:'00000',city:'Teststadt'}});
+      expect(billingResponse.ok()).toBeTruthy();
+      const invoiceMonth=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit'}).format(new Date());
+      const invoicePreview=await (await f.api.get('/api/v1/admin/invoices/preview?personId='+f.person.id+'&month='+invoiceMonth)).json();
+      const invoice=(await f.post('/admin/invoices',{personId:f.person.id,month:invoiceMonth,previewToken:invoicePreview.previewToken})).invoice;
       await login(page);
       await nav(page, 'Mitgliederkonten');
       await page.getByLabel('Konto suchen', { exact: true }).fill(f.person.last);
@@ -172,6 +177,7 @@ test(
       ]) {
         await page.getByRole('button', { name: 'Zahlung erfassen', exact: true }).click();
         await page.getByLabel('Zahlungsart', { exact: true }).selectOption(method);
+        if(method==='bank') await page.getByLabel('Rechnung', {exact:true}).selectOption(invoice.id);
         await page.getByLabel(label, { exact: true }).fill(amount);
         await page.getByRole('button', { name: confirm, exact: true }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);

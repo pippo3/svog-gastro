@@ -32,6 +32,9 @@ activate_release "$RELEASES/$release"
 app_cli restore --backup "$bundle"
 install -o root -g svog -m 0640 "$bundle/config/svog.env" "$CONFIG"
 install -o root -g svog -m 0640 "$bundle/config/idempotency.key" "$SVOG_IDEMPOTENCY_KEY_FILE"
+if [[ -f $bundle/config/invoicing.json ]]; then
+  install -o root -g svog -m 0640 "$bundle/config/invoicing.json" /etc/svog-gastro/invoicing.json
+fi
 load_config
 probe_release
 remove_probe

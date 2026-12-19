@@ -1,14 +1,15 @@
 import { berlinDay } from './time.js';
+import { unpaidLines, type InvoiceClaim } from './invoices.js';
 export interface Person { id: string; first: string; last: string; kind: 'member' | 'guest'; memberNumber?: string; hasPin?: boolean; }
 export interface Article { id: string; name: string; size: string; category: string; price: number; active: boolean; art: string; }
 export interface Line { articleId: string; name: string; size: string; price: number; quantity: number; category: string; }
 export interface Booking { id: string; personId: string; date: string; lines: Line[]; status: 'posted' | 'cancelled'; note: string; replaces?: string; reversalOf?: string; cancelledAt?: string; }
 export type PaymentMethod = 'cash' | 'bank';
-export interface Payment { id: string; personId: string; date: string; amount: number; actor: string; method?: PaymentMethod; }
+export interface Payment { id: string; personId: string; date: string; amount: number; actor: string; method?: PaymentMethod; invoiceId?: string; }
 // Existing demo payments without a method were recorded as cash.
 export const paymentMethod = (p: Payment): PaymentMethod => p.method ?? 'cash';
 export const paymentLabel = (p: Payment): string => paymentMethod(p)==='bank'?'Banküberweisung':'Barzahlung';
-export interface State { people: Person[]; articles: Article[]; bookings: Booking[]; payments: Payment[]; }
+export interface State { people: Person[]; articles: Article[]; bookings: Booking[]; payments: Payment[]; invoiceClaims?: InvoiceClaim[]; }
 export const cents = (n: number) => Number.isSafeInteger(n) && n > 0;
 export const fullName = (p: Person) => `${p.first} ${p.last}`;
 export const bookingSum = (b: Booking) => b.lines.reduce((s, l) => s + l.price * l.quantity, 0);
@@ -26,6 +27,7 @@ function monthlyConsumption(s:State,id:string):Record<string,number> {
  return months;
 }
 export function outstandingMonths(s: State, id: string) {
+ if(s.invoiceClaims?.length){const result:Record<string,number>={};for(const line of unpaidLines(s,id,s.invoiceClaims)){const month=berlinDay(line.date).slice(0,7);result[month]=(result[month]??0)+line.amount;}return result;}
  const months=monthlyConsumption(s,id);
  let credit=account(s,id).payments+Object.values(months).reduce((sum,value)=>sum+Math.max(0,-value),0);
  const result:Record<string,number>={};

@@ -61,6 +61,7 @@ interface Bootstrap {
   csrfToken?: string;
   mode: 'local' | 'reports';
   serverTime: string;
+  testEnvironment?: boolean;
   snapshotAt?: string;
 }
 /** Beschreibt eine bestätigte persönliche Sitzung samt Ablauf, CSRF-Token und minimiertem Kontozustand. */
@@ -73,6 +74,7 @@ export interface AccountGrant {
 /** Verwaltet den serverbestätigten Zustand, Sitzungen und wiederholbare API-Vorgänge ohne Browserdatenbank. */
 @Injectable({ providedIn: 'root' })
 export class AppStore implements OnDestroy {
+  readonly testEnvironment = signal(false);
   readonly state = signal<State>(empty());
   readonly admin = signal<AdminUser | null>(null);
   readonly mode = signal<'local' | 'reports'>('local');
@@ -199,6 +201,7 @@ export class AppStore implements OnDestroy {
       this.admin.set(data.admin);
       this.adminCsrf = data.csrfToken || '';
       this.mode.set(data.mode);
+      this.testEnvironment.set(data.testEnvironment === true);
       this.snapshotAt.set(data.snapshotAt || '');
     } catch (error) {
       this.connectionError.set((error as Error).message);
@@ -243,6 +246,7 @@ export class AppStore implements OnDestroy {
           this.state.set(data.state);
           this.snapshotAt.set(data.snapshotAt || '');
           this.mode.set(data.mode);
+      this.testEnvironment.set(data.testEnvironment === true);
         }
       }
     } catch {

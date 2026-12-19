@@ -11,6 +11,7 @@ import { AppStore } from './app-store.service';
   standalone: true,
   imports: [KioskComponent, AdminComponent, IconComponent, FormsModule, DialogModule],
   template: `
+    @if(store.testEnvironment()){<div class="storage-warning" role="status">TESTUMGEBUNG · Keine echten Zahlungseingänge</div>}
     @if (store.connectionError()) {
       <div class="storage-warning" role="alert">
         {{ store.connectionError() }}

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   computed,
   effect,
@@ -9,6 +10,7 @@ import {
   HostListener,
   OnDestroy,
 } from '@angular/core';
+import { InvoicesComponent } from './invoices';
 import { FormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
 import { DialogModule } from 'primeng/dialog';
@@ -58,6 +60,7 @@ import { MonthlyReceiptComponent } from './monthly-receipt.component';
   standalone: true,
   imports: [
     FormsModule,
+    InvoicesComponent,
     TableModule,
     DialogModule,
     ChartModule,
@@ -68,6 +71,7 @@ import { MonthlyReceiptComponent } from './monthly-receipt.component';
 })
 export class AdminComponent implements OnDestroy {
   store = inject(AppStore);
+  private changeDetector = inject(ChangeDetectorRef);
   readOnly = input(false);
   actor = input('Verwaltung');
   exit = output();
@@ -110,6 +114,16 @@ export class AdminComponent implements OnDestroy {
   price: number | null = null;
   amount: number | null = null;
   payPerson = '';
+  private paymentInvoiceRevision = 0;
+  payInvoiceId = '';
+  paymentInvoices: import('@svog/shared').InvoiceSummary[] = [];
+  /** Lädt offene Rechnungen zur Zuordnung eines Bankeingangs. */
+  async loadPaymentInvoices() {
+    const revision=++this.paymentInvoiceRevision, person=this.payPerson, method=this.payMethod;
+    this.payInvoiceId=''; this.paymentInvoices=[];
+    if(!this.payPerson) return;
+    try { const response=(await this.store.request<{invoices:import('@svog/shared').InvoiceSummary[]}>('/admin/invoices?personId='+encodeURIComponent(person))); if(revision!==this.paymentInvoiceRevision || person!==this.payPerson || method!==this.payMethod) return; this.paymentInvoices=response.invoices.filter(/** Prüft offene und gültige Rechnungen. @param i - Rechnung. @returns Wahr bei offenem Rest. */ i=>i.status!=='cancelled' && i.open>0); } catch(error) { if(revision===this.paymentInvoiceRevision) this.error=(error as Error).message; } finally { if(revision===this.paymentInvoiceRevision) this.changeDetector.markForCheck(); }
+  }
   payMethod: PaymentMethod = 'cash';
   payDate = '';
   reason = '';
@@ -183,6 +197,7 @@ export class AdminComponent implements OnDestroy {
     ['bookings', 'receipt', 'Buchungen'],
     ['accounts', 'wallet', 'Mitgliederkonten'],
     ['payments', 'money-bill', 'Zahlungen'],
+    ['invoices', 'file-pdf', 'Rechnungen'],
     ['receipt', 'file-pdf', 'Monatsbeleg'],
     ['stats', 'chart-bar', 'Auswertungen'],
     ['settings', 'cog', 'Einstellungen'],
@@ -1433,6 +1448,7 @@ export class AdminComponent implements OnDestroy {
    * @param p - Person, Zahlung oder zahlende Person des aktuellen Verarbeitungsschritts; Beträge in Cent.
    */
   openPayment(p?: Person) {
+    this.paymentInvoiceRevision++; this.payInvoiceId=''; this.paymentInvoices=[];
     if (this.readOnly()) return;
     this.commandKey = requestId();
     this.dialog = 'payment';
@@ -1461,6 +1477,7 @@ export class AdminComponent implements OnDestroy {
        * @throws Error Bei fehlender Person oder ungültiger Betragseinheit; ApiError bei abgelehnter Erfassung.
        */
       async () => {
+        if (this.payMethod === 'bank' && !this.payInvoiceId) throw Error('Bitte eine Rechnung auswählen.');
         if (!this.payDate) throw Error('Bitte das Eingangsdatum angeben.');
         if (
           !this.payPerson ||
@@ -1477,6 +1494,7 @@ export class AdminComponent implements OnDestroy {
             amount: Math.round(this.amount * 100),
             method: this.payMethod,
             receivedOn: this.payDate,
+            ...(this.payMethod === 'bank' ? {invoiceId:this.payInvoiceId} : {}),
           },
           this.commandKey,
         );

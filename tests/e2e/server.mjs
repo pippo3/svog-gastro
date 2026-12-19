@@ -8,6 +8,7 @@ rmSync(root, { recursive: true, force: true });
 mkdirSync(root, { recursive: true });
 const instance = createApplication({
   database: join(root, 'test.db'),
+  invoicing: {name:'Synthetic Testverein',street:'Teststra?e 1',postalCode:'00000',city:'Teststadt',iban:'TEST'},
   webRoot: resolve('apps/web/dist/verein/browser'),
   idempotencySecret: 'e2e-only-key-never-used-in-production-2026',
 });

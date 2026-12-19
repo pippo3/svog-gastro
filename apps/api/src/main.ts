@@ -24,6 +24,9 @@ if (mode === 'reports' && production && (!secureCookies || !trustProxy)) {
   );
 }
 const instance = createApplication({
+  invoicing:process.env.SVOG_INVOICE_SETTINGS_FILE?JSON.parse(readFileSync(process.env.SVOG_INVOICE_SETTINGS_FILE,'utf8')):undefined,
+  testEnvironment:process.env.SVOG_TEST_ENVIRONMENT==='1',
+  cookiePrefix:process.env.SVOG_TEST_ENVIRONMENT==='1'?'svog_test':'svog',
   database: process.env.SVOG_DATABASE ?? './data/svog.db',
   webRoot: process.env.SVOG_WEB_ROOT ?? resolve('apps/web/dist/verein/browser'),
   mode,

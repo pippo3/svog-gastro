@@ -1,0 +1,8 @@
+[Unit]
+Description=SVOG coherent USB backup with 28-day retention
+After=svog-gastro.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/svog-gastro/scripts/backup-usb.sh
+UMask=0077

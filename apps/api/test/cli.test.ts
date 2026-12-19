@@ -17,10 +17,11 @@ import { createApplication, createAdmin } from '../src/app.js';
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 /**
  * Erstellt einen isolierten synthetischen Datenbestand für Sicherungs- und Restoretests.
+ * @param withArchive - Fügt ein synthetisches Rechnungsarchiv zum Sicherungstest hinzu.
  * @param withReports - Legt fest, ob synthetische Berichtszähler angelegt werden.
  * @returns Testpfade sowie Aufruf- und Bereinigungsfunktionen.
  */
-function fixture(withReports = true) {
+function fixture(withReports = true, withArchive = false) {
   const folder = mkdtempSync(join(tmpdir(), 'svog-gastro-backup-')),
     db = join(folder, 'live/db.sqlite'),
     uploads = join(folder, 'uploads'),
@@ -52,8 +53,15 @@ function fixture(withReports = true) {
     role: 'board',
     password: 'long-test-password',
   });
+  if (withArchive) {
+    instance.database.prepare("INSERT INTO people VALUES('invoice-person','Test','Person','member','TEST-1',NULL)").run();
+  instance.database.prepare('INSERT INTO invoices(id,number,person_id,month,issued_at,due_on,total,snapshot,pdf,create_key,request) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run('archive-invoice','G2026120001','invoice-person','2026-11','2026-12-19T12:00:00Z','2027-01-02',100,'{"immutable":"synthetic snapshot"}',Buffer.from([37,80,68,70,0,255,10]),'synthetic-backup-invoice-key','{}');
+  }
   instance.close();
+  const issuerFile = join(folder, 'invoicing.json');
+  if (withArchive) writeFileSync(issuerFile, '{"name":"Synthetic issuer"}');
   const env = {
+    SVOG_INVOICE_SETTINGS_FILE: withArchive ? issuerFile : '',
     ...process.env,
     SVOG_SERVICE_STOPPED: '0',
     SVOG_SYNC_DIRECTORY: reports,
@@ -84,7 +92,7 @@ function fixture(withReports = true) {
     /**
      * Entfernt ausschließlich das temporäre synthetische Testverzeichnis.
      */
-    close: () => rmSync(folder, { recursive: true, force: true }),
+    close: () => rmSync(folder, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }),
   };
 }
 const stopped = { SVOG_SERVICE_STOPPED: '1' };
@@ -96,7 +104,7 @@ test(
    * Prüft konsistente Wiederherstellung von Datenbank, Bildern und Berichtszählern.
    */
 () => {
-    const f = fixture();
+    const f = fixture(true, true);
     try {
       assert.notEqual(f.run(['backup', '--target', f.backup]).status, 0);
       const backed = f.run(['backup', '--target', f.backup], stopped);
@@ -106,6 +114,7 @@ test(
         'database/svog.db',
         'config/svog.env',
         'config/idempotency.key',
+        'config/invoicing.json',
         'reports/reports-outbox.json',
         'reports/reports-delivery.json',
         'reports/reports-current.json',
@@ -116,6 +125,7 @@ test(
       );
       assert.equal(metadata.release, 'a'.repeat(40));
       assert.equal(metadata.format, 2);
+      assert.equal(metadata.schemaVersion, '0003_member_invoices.sql');
       assert.equal(metadata.reportsIncluded, true);
       assert.notEqual(f.run(['restore', '--backup', f.backup]).status, 0);
       writeFileSync(join(f.uploads, 'image.txt'), 'changed');
@@ -136,6 +146,7 @@ test(
         role: 'cashier',
         password: 'long-test-password',
       });
+      changed.database.prepare('DELETE FROM invoices WHERE id=?').run('archive-invoice');
       changed.close();
       const restored = f.run(['restore', '--backup', f.backup], stopped);
       assert.equal(restored.status, 0, restored.stderr);
@@ -168,6 +179,9 @@ test(
           .n,
         1,
       );
+      const archive = checked.database.prepare('SELECT snapshot,pdf FROM invoices WHERE id=?').get('archive-invoice') as {snapshot:string;pdf:Buffer};
+      assert.equal(archive.snapshot,'{"immutable":"synthetic snapshot"}');
+      assert.deepEqual(archive.pdf,Buffer.from([37,80,68,70,0,255,10]));
       checked.close();
     } finally {
       f.close();
@@ -433,3 +447,5 @@ async () => {
     }
   },
 );
+
+test('configured missing issuer file prevents a successful backup',/** Verhindert unvollstaendige Sicherungen bei fehlender Ausstellerdatei. */ ()=>{const f=fixture();try{assert.notEqual(f.run(['backup','--target',f.backup],{...stopped,SVOG_INVOICE_SETTINGS_FILE:join(f.folder,'missing-invoicing.json')}).status,0);}finally{f.close();}});

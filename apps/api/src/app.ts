@@ -19,9 +19,14 @@ import {
 import { openDatabase, repository } from './db/database.js';
 import { hashSecret, checkSecret, token, digest } from './auth.js';
 import { mountWebAssets } from './web-assets.js';
+import {createInvoiceService,InvoiceError,type InvoiceIssuer} from './invoices.js';
+import {mountInvoiceRoutes} from './invoice-routes.js';
 /** Konfiguriert die lokale Anwendung oder den schreibgeschützten Berichtsempfänger ohne produktive Standardzugänge. */
 export interface ApplicationConfig {
   database: string;
+  invoicing?: InvoiceIssuer;
+  testEnvironment?: boolean;
+  cookiePrefix?: string;
   webRoot?: string;
   mode?: 'local' | 'reports';
   secureCookies?: boolean;
@@ -105,6 +110,7 @@ const paymentInput = z
     personId: id,
     amount: z.number().int().min(1).max(1000000000),
     method: z.enum(['cash', 'bank']),
+    invoiceId: id.optional(),
     receivedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })
   .strict();
@@ -166,6 +172,9 @@ export function createApplication(config: ApplicationConfig) {
      */
     () => new Date().toISOString();
   const mode = config.mode ?? 'local';
+  const cookiePrefix=config.cookiePrefix??'svog';
+  if(!/^[a-z][a-z0-9_]{0,30}$/.test(cookiePrefix))throw Error('Invalid cookie namespace');
+  const invoices=createInvoiceService(database,{issuer:config.invoicing,testEnvironment:config.testEnvironment});
   const keyPath = config.database + '.idempotency.key';
   let idempotencySecret = config.idempotencySecret;
   if (!idempotencySecret) {
@@ -263,7 +272,7 @@ export function createApplication(config: ApplicationConfig) {
      * @returns Gültige Sitzung oder undefined ohne gültiges Cookie.
      */
     (req: Request, kind: 'admin' | 'account'): Session | undefined => {
-      const value = cookies(req)[kind === 'admin' ? 'svog_admin' : 'svog_account'];
+      const value = cookies(req)[kind === 'admin' ? cookiePrefix+'_admin' : cookiePrefix+'_account'];
       if (!value || !/^[a-f0-9]{64}$/.test(value)) return;
       const s = database
         .prepare('SELECT * FROM sessions WHERE token_hash=? AND kind=?')
@@ -380,6 +389,7 @@ export function createApplication(config: ApplicationConfig) {
          */
         (p) => p.personId === personId,
       );
+      state.invoiceClaims=all.invoiceClaims?.filter(/** Begrenzt Rechnungszuordnungen auf das freigegebene Konto. @param c - Rechnungszuordnung. @returns Wahr für die eigene Person. */ c=>c.personId===personId);
       return state;
     };
   const responseState =
@@ -414,7 +424,7 @@ export function createApplication(config: ApplicationConfig) {
       database
         .prepare('INSERT INTO sessions VALUES(?,?,?,?,?,?)')
         .run(digest(raw), kind, subject, csrf, expires, Date.now());
-      res.cookie(kind === 'admin' ? 'svog_admin' : 'svog_account', raw, {
+      res.cookie(kind === 'admin' ? cookiePrefix+'_admin' : cookiePrefix+'_account', raw, {
         httpOnly: true,
         sameSite: 'strict',
         secure: config.secureCookies ?? false,
@@ -704,6 +714,7 @@ export function createApplication(config: ApplicationConfig) {
       }
     },
   );
+  mountInvoiceRoutes(app,invoices,{authorize:/** Prüft die Verwaltungsberechtigung einer Rechnungsanfrage. @param req - Geschützte HTTP-Anfrage. @returns Berechtigtes Verwaltungskonto. */ (req)=>admin(req).u,financialClock,mutate,audit});
   app.get(
     '/health',
 
@@ -720,7 +731,8 @@ export function createApplication(config: ApplicationConfig) {
           ok: plausible,
           database: 'ok',
           clock: plausible ? 'ok' : 'invalid',
-          serverTime: now(),
+          testEnvironment:config.testEnvironment===true,
+        serverTime: now(),
         });
       } catch {
         res.status(503).json({ ok: false, database: 'unavailable' });
@@ -814,7 +826,7 @@ export function createApplication(config: ApplicationConfig) {
     (req, res) => {
       const { s } = admin(req, 'report');
       database.prepare('DELETE FROM sessions WHERE token_hash=?').run(s.token_hash);
-      res.clearCookie('svog_admin', { path: '/api/v1' });
+      res.clearCookie(cookiePrefix+'_admin', { path: '/api/v1' });
       return { ok: true };
     },
   );
@@ -929,7 +941,7 @@ export function createApplication(config: ApplicationConfig) {
     (req, res) => {
       const s = accountSession(req);
       database.prepare('DELETE FROM sessions WHERE token_hash=?').run(s.token_hash);
-      res.clearCookie('svog_account', { path: '/api/v1' });
+      res.clearCookie(cookiePrefix+'_account', { path: '/api/v1' });
       return { ok: true };
     },
   );
@@ -973,7 +985,7 @@ export function createApplication(config: ApplicationConfig) {
           },
         )
         .immediate();
-      res.clearCookie('svog_account', { path: '/api/v1' });
+      res.clearCookie(cookiePrefix+'_account', { path: '/api/v1' });
       return { ok: true };
     },
   );
@@ -1302,6 +1314,7 @@ export function createApplication(config: ApplicationConfig) {
         () => {
           financialClock();
           const state = repo.state();
+          if(input.invoiceId){const invoice=invoices.detail(input.invoiceId);if(invoice.personId!==input.personId||invoice.status==='cancelled'||input.amount>invoice.open)fail(409,'INVOICE_PAYMENT','Person und Betrag müssen zur offenen Rechnung passen.');}
           recordPayment(
             state,
             input.personId,
@@ -1321,6 +1334,7 @@ export function createApplication(config: ApplicationConfig) {
               result.actor,
               result.method,
             );
+          if(input.invoiceId){database.prepare('INSERT INTO payment_invoice_links(payment_id,invoice_id) VALUES(?,?)').run(result.id,input.invoiceId);result.invoiceId=input.invoiceId;}
           audit(u.id, 'payment.created', result.id);
           return { result, state: repo.state() };
         },
@@ -1367,6 +1381,7 @@ export function createApplication(config: ApplicationConfig) {
               'NOT_EFFECTIVE',
               'Die Zahlung ist nicht wirksam oder wurde bereits aufgehoben.',
             );
+          invoices.assertPaymentCanReverse(String(req.params.id));
           database
             .prepare('INSERT INTO reversals VALUES(?,?,?,?,?)')
             .run(randomUUID(), payment!.id, now(), u.id, input.note);
@@ -1408,6 +1423,7 @@ export function createApplication(config: ApplicationConfig) {
          */
         () => {
           financialClock();
+          invoices.assertBookingCanCorrect(String(req.params.id));
           const state = repo.state(),
             old = state.bookings.find(
               /**
@@ -1558,13 +1574,13 @@ export function createApplication(config: ApplicationConfig) {
      * @param _next - In der abschließenden Fehlerantwort nicht benötigte Weitergabe.
      */
     (err: any, _req: Request, res: Response, _next: NextFunction) => {
-      if (err instanceof ApiError) {
-        if (err.retryAfter) res.set('Retry-After', String(err.retryAfter));
+      if (err instanceof ApiError || err instanceof InvoiceError) {
+        if ('retryAfter' in err && err.retryAfter) res.set('Retry-After', String(err.retryAfter));
         res.status(err.status).json({
           error: {
             code: err.code,
             message: err.message,
-            ...(err.retryAfter ? { retryAfter: err.retryAfter } : {}),
+            ...('retryAfter' in err && err.retryAfter ? { retryAfter: err.retryAfter } : {}),
           },
         });
         return;

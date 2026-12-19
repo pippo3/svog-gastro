@@ -1,0 +1,11 @@
+[Unit]
+Description=SVOG hourly USB backup
+
+[Timer]
+OnCalendar=*-*-* *:15:00
+Persistent=true
+RandomizedDelaySec=60
+Unit=svog-gastro-backup-usb.service
+
+[Install]
+WantedBy=timers.target

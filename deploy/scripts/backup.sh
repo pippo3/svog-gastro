@@ -39,13 +39,13 @@ if [[ $mode == external ]]; then
   restic backup --tag svog -- "$target"
   restic check
 fi
-find "$LOCAL_BACKUPS" -mindepth 1 -maxdepth 1 -type d -name 'backup-*' -mmin +2880 -exec rm -rf -- {} +
+/opt/svog-gastro/scripts/prune-backups.py local
 if [[ $mode == sd ]]; then
   (
     cd "$SD_MOUNT"
     check_sd
     [[ ! -L database && ! -L database/backups ]] || die 'Symlink in SD backup path.'
-    find database/backups -mindepth 1 -maxdepth 1 -type d -name 'backup-*' -mmin +43200 -exec rm -rf -- {} +
+    /opt/svog-gastro/scripts/prune-backups.py sd
   )
 fi
 printf 'Verified backup: %s\n' "$target"

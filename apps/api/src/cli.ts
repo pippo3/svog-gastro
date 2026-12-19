@@ -96,9 +96,10 @@ function verifyDatabase(path: string) {
       version: string;
     }[];
     if (
-      versions.length !== 2 ||
+      versions.length !== 3 ||
       versions[0].version !== '0001_initial.sql' ||
-      versions[1].version !== '0002_signed_corrections.sql'
+      versions[1].version !== '0002_signed_corrections.sql' ||
+      versions[2].version !== '0003_member_invoices.sql'
     )
       throw Error('Schema passt nicht zum Release.');
   } finally {
@@ -296,6 +297,12 @@ async function main() {
     mkdirSync(join(target, 'config'));
     if (existsSync(config)) cpSync(config, join(target, 'config/svog.env'));
     else throw Error('Konfigurationsdatei fehlt.');
+    const issuerFile = process.env.SVOG_INVOICE_SETTINGS_FILE;
+    if (issuerFile) {
+      const info = lstatSync(issuerFile);
+      if (!info.isFile() || info.isSymbolicLink()) throw Error('Regulaere Rechnungskonfiguration erforderlich.');
+      cpSync(issuerFile, join(target, 'config/invoicing.json'));
+    }
     if (Buffer.byteLength(readFileSync(idempotencyKeyFile, 'utf8').trim()) < 32)
       throw Error('Idempotenzschluessel fehlt oder ist zu kurz.');
     cpSync(idempotencyKeyFile, join(target, 'config/idempotency.key'));
@@ -306,7 +313,7 @@ async function main() {
           format: 2,
           reportsIncluded: true,
           release: process.env.SVOG_RELEASE ?? 'development',
-          schemaVersion: '0002_signed_corrections.sql',
+          schemaVersion: '0003_member_invoices.sql',
           createdAt: new Date().toISOString(),
         },
         null,
@@ -344,7 +351,7 @@ async function main() {
     if (
       metadata.format !== 2 ||
       metadata.reportsIncluded !== true ||
-      metadata.schemaVersion !== '0002_signed_corrections.sql' ||
+      metadata.schemaVersion !== '0003_member_invoices.sql' ||
       (process.env.SVOG_RELEASE &&
         metadata.release !== process.env.SVOG_RELEASE)
     )

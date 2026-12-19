@@ -32,12 +32,12 @@ ensure_idempotency_key() {
 parse_config() {
   local line key value
   unset NODE_ENV SVOG_HOST SVOG_PORT SVOG_MODE SVOG_DATABASE SVOG_UPLOADS_DIR SVOG_BACKUP_DIR SVOG_WEB_ROOT SVOG_CONFIG_FILE SVOG_IDEMPOTENCY_KEY_FILE SVOG_SYNC_URL SVOG_SYNC_TOKEN SVOG_SYNC_SOURCE_ID SVOG_SYNC_SECRET SVOG_SYNC_DIRECTORY
-  unset SVOG_BACKUP_MODE
+  unset SVOG_BACKUP_MODE SVOG_INVOICE_SETTINGS_FILE
   while IFS= read -r line || [[ -n $line ]]; do
     [[ -z $line || $line == \#* ]] && continue
     [[ $line =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]] || die 'Use literal KEY=value lines.'
     key=${BASH_REMATCH[1]}; value=${BASH_REMATCH[2]}
-    case $key in NODE_ENV|SVOG_HOST|SVOG_PORT|SVOG_MODE|SVOG_DATABASE|SVOG_UPLOADS_DIR|SVOG_BACKUP_DIR|SVOG_WEB_ROOT|SVOG_CONFIG_FILE|SVOG_IDEMPOTENCY_KEY_FILE|SVOG_SYNC_URL|SVOG_SYNC_TOKEN|SVOG_SYNC_SOURCE_ID|SVOG_SYNC_SECRET|SVOG_SYNC_DIRECTORY|SVOG_BACKUP_MODE) ;; *) die "Unknown key: $key";; esac
+    case $key in NODE_ENV|SVOG_HOST|SVOG_PORT|SVOG_MODE|SVOG_DATABASE|SVOG_UPLOADS_DIR|SVOG_BACKUP_DIR|SVOG_WEB_ROOT|SVOG_CONFIG_FILE|SVOG_IDEMPOTENCY_KEY_FILE|SVOG_SYNC_URL|SVOG_SYNC_TOKEN|SVOG_SYNC_SOURCE_ID|SVOG_SYNC_SECRET|SVOG_SYNC_DIRECTORY|SVOG_BACKUP_MODE|SVOG_INVOICE_SETTINGS_FILE) ;; *) die "Unknown key: $key";; esac
     [[ $value != *$'\r'* && $value != *'"'* && $value != *"'"* && $value != *' '* && $value != *$'\t'* ]] || die 'Use unquoted values without whitespace.'
     export "$key=$value"
   done < "$1"
@@ -45,6 +45,7 @@ parse_config() {
   [[ ${SVOG_CONFIG_FILE:-} == "$CONFIG" && ${SVOG_WEB_ROOT:-} == /opt/svog-gastro/app/apps/web/dist/verein/browser ]] || die 'Unexpected config/web path.'
   [[ ${SVOG_IDEMPOTENCY_KEY_FILE:-} == /etc/svog-gastro/idempotency.key ]] || die 'Unexpected idempotency key path.'
   [[ ${SVOG_MODE:-} == local && ${SVOG_PORT:-} == 8080 && ${SVOG_HOST:-} == 0.0.0.0 && ${NODE_ENV:-} == production ]] || die 'Unexpected production mode/host/port.'
+  [[ -z ${SVOG_INVOICE_SETTINGS_FILE:-} || $SVOG_INVOICE_SETTINGS_FILE == /etc/svog-gastro/invoicing.json ]] || die 'Unexpected invoice settings path.'
   export SVOG_BACKUP_MODE=${SVOG_BACKUP_MODE:-local-only}
   [[ $SVOG_BACKUP_MODE == local-only || $SVOG_BACKUP_MODE == separate-sd ]] || die 'Invalid backup mode.'
   export SVOG_SYNC_DIRECTORY=${SVOG_SYNC_DIRECTORY:-/var/lib/svog-gastro/exports/reports}
@@ -60,26 +61,26 @@ parse_config() {
 app_cli() {
   local release=${SVOG_RELEASE:-$(cat "$APP/.release")}
   # Secrets are inherited through the environment, never command arguments.
-  SVOG_SYNC_SOURCE_ID="${SVOG_SYNC_SOURCE_ID:-}" SVOG_SYNC_SECRET="${SVOG_SYNC_SECRET:-}" runuser -u svog -- env NODE_ENV=production SVOG_MODE="$SVOG_MODE" SVOG_DATABASE="$SVOG_DATABASE" SVOG_UPLOADS_DIR="$SVOG_UPLOADS_DIR" SVOG_CONFIG_FILE="$CONFIG" SVOG_IDEMPOTENCY_KEY_FILE="$SVOG_IDEMPOTENCY_KEY_FILE" SVOG_SYNC_DIRECTORY="$SVOG_SYNC_DIRECTORY" SVOG_BACKUP_DIR="$LOCAL_BACKUPS" SVOG_RELEASE="$release" SVOG_SERVICE_STOPPED="${SVOG_SERVICE_STOPPED:-0}" /usr/local/bin/node "$APP/apps/api/dist/cli.js" "$@"
+  SVOG_SYNC_SOURCE_ID="${SVOG_SYNC_SOURCE_ID:-}" SVOG_SYNC_SECRET="${SVOG_SYNC_SECRET:-}" runuser -u svog -- env NODE_ENV=production SVOG_MODE="$SVOG_MODE" SVOG_DATABASE="$SVOG_DATABASE" SVOG_UPLOADS_DIR="$SVOG_UPLOADS_DIR" SVOG_CONFIG_FILE="$CONFIG" SVOG_INVOICE_SETTINGS_FILE="${SVOG_INVOICE_SETTINGS_FILE:-}" SVOG_IDEMPOTENCY_KEY_FILE="$SVOG_IDEMPOTENCY_KEY_FILE" SVOG_SYNC_DIRECTORY="$SVOG_SYNC_DIRECTORY" SVOG_BACKUP_DIR="$LOCAL_BACKUPS" SVOG_RELEASE="$release" SVOG_SERVICE_STOPPED="${SVOG_SERVICE_STOPPED:-0}" /usr/local/bin/node "$APP/apps/api/dist/cli.js" "$@"
 }
 check_sd() {
   mountpoint -q "$SD_MOUNT" || die 'Backup SD is not mounted; refusing root filesystem fallback.'
   [[ $(findmnt -rn -M "$SD_MOUNT" -o UUID) == "$SD_UUID" && $(findmnt -rn -M "$SD_MOUNT" -o FSTYPE) == ext4 ]] || die 'Backup mount UUID/filesystem does not match approved SD.'
 }
-# Bindet die erste Installation ausdrücklich an die beobachtete Root-UUID.
+# Bindet die erste Installation ausdrÃ¼cklich an die beobachtete Root-UUID.
 ensure_storage_policy() {
   /usr/local/bin/node "$(dirname "${BASH_SOURCE[0]}")/storage-health.mjs" --provision-root "$1" \
     "$(findmnt -rn -M / -o SOURCE)" "$(findmnt -rn -M / -o FSTYPE)" \
     "$(findmnt -rn -M / -o OPTIONS)" "$(findmnt -rn -M / -o UUID)"
   printf '\n'
 }
-# Prüft Rootidentität, Notfallschreibschutz und Mindestkapazität ohne Schreibprobe.
+# PrÃ¼ft RootidentitÃ¤t, Notfallschreibschutz und MindestkapazitÃ¤t ohne Schreibprobe.
 check_root_storage() {
   /usr/local/bin/node "$(dirname "${BASH_SOURCE[0]}")/storage-health.mjs" --root \
     "$(findmnt -rn -M / -o SOURCE)" "$(findmnt -rn -M / -o FSTYPE)" \
     "$(findmnt -rn -M / -o OPTIONS)" "$(findmnt -rn -M / -o UUID)"
 }
-# Erhält für einen tatsächlich verwendeten NVMe-Controller die zusätzliche SMART-Prüfung.
+# ErhÃ¤lt fÃ¼r einen tatsÃ¤chlich verwendeten NVMe-Controller die zusÃ¤tzliche SMART-PrÃ¼fung.
 check_nvme_storage() {
   command -v smartctl >/dev/null || die 'Install smartmontools before production installation/update.'
   local report result=0 device=${1:-/dev/nvme0}
@@ -93,7 +94,7 @@ check_nvme_storage() {
   fi
   rm -f -- "$report"
 }
-# Wählt nach erfolgreicher Rootprüfung ausschließlich den freigegebenen Speichermodus.
+# WÃ¤hlt nach erfolgreicher RootprÃ¼fung ausschlieÃŸlich den freigegebenen Speichermodus.
 check_storage() {
   local mode device
   mode=$(check_root_storage) || die 'Root storage check failed.'
@@ -121,7 +122,7 @@ verify_bundle() {
   local bundle=$1
   [[ -d $bundle && ! -L $bundle && -d $bundle/reports && -f $bundle/SHA256SUMS && -f $bundle/metadata.json && -f $bundle/database/svog.db && -f $bundle/config/svog.env && -f $bundle/config/idempotency.key ]] || die 'Incomplete backup bundle (database/config/key/reports required).'
   [[ -z $(find "$bundle" -type l -print -quit) ]] || die 'Backup contains symlink.'
-  /usr/local/bin/node -e 'const fs=require("fs");const l=fs.readFileSync(process.argv[1],"utf8").trim().split(/\r?\n/);if(!l.length||l.some(s=>!/^([a-f0-9]{64}) [ *](?:\.\/)?(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\r\n]+$/.test(s)))process.exit(1);const names=new Set(l.map(s=>s.slice(66).replace(/^\.\//,"")));if(["database/svog.db","metadata.json","config/svog.env","config/idempotency.key"].some(n=>!names.has(n))||JSON.parse(fs.readFileSync(process.argv[2],"utf8")).reportsIncluded!==true)process.exit(1)' "$bundle/SHA256SUMS" "$bundle/metadata.json" || die 'Unsafe or incomplete checksum manifest/report state.'
+  /usr/local/bin/node -e 'const fs=require("fs");const l=fs.readFileSync(process.argv[1],"utf8").trim().split(/\r?\n/);if(!l.length||l.some(s=>!/^([a-f0-9]{64}) [ *](?:\.\/)?(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\r\n]+$/.test(s)))process.exit(1);const names=new Set(l.map(s=>s.slice(66).replace(/^\.\//,"")));const configured=fs.readFileSync(process.argv[3],"utf8").split(/\r?\n/).some(s=>/^SVOG_INVOICE_SETTINGS_FILE=.+$/.test(s));if(configured&&(!names.has("config/invoicing.json")||!fs.statSync(require("path").join(require("path").dirname(process.argv[3]),"invoicing.json")).isFile()))process.exit(1);if(["database/svog.db","metadata.json","config/svog.env","config/idempotency.key"].some(n=>!names.has(n))||JSON.parse(fs.readFileSync(process.argv[2],"utf8")).reportsIncluded!==true)process.exit(1)' "$bundle/SHA256SUMS" "$bundle/metadata.json" "$bundle/config/svog.env" || die 'Unsafe or incomplete checksum manifest/report state.'
   (cd "$bundle" && sha256sum --strict -c SHA256SUMS >/dev/null) || die 'Checksum verification failed.'
   validate_idempotency_key "$bundle/config/idempotency.key"
   [[ $(sqlite3 -readonly "$bundle/database/svog.db" 'PRAGMA integrity_check;') == ok ]] || die 'Database integrity check failed.'
