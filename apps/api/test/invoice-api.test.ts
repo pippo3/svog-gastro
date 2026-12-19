@@ -35,3 +35,9 @@ test('invoice API protects private profiles and archives idempotent original PDF
  assert.equal((await request(f.app).get(pdfPath)).status,401);
  }finally{f.close();rmSync(dir,{recursive:true,force:true});}
 });
+test('bootstrap explicitly identifies test and production environments',async()=>{
+ for(const testEnvironment of [true,false,undefined]){
+  const instance=createApplication({database:':memory:',testEnvironment});
+  try{const response=await request(instance.app).get('/api/v1/bootstrap');assert.equal(response.status,200);assert.equal(response.body.testEnvironment,testEnvironment===true);}finally{instance.close();}
+ }
+});

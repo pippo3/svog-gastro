@@ -763,6 +763,7 @@ export function createApplication(config: ApplicationConfig) {
               ? repo.state()
               : publicState(),
         admin: u ?? null,
+        testEnvironment: config.testEnvironment === true,
         ...(s ? { csrfToken: s.csrf } : {}),
         mode,
         serverTime: now(),
