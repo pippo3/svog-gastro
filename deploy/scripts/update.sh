@@ -35,5 +35,10 @@ remove_probe
 phase=accepted
 trap - EXIT
 systemctl start svog-gastro.service
-/opt/svog-gastro/scripts/healthcheck.sh || die 'Post-activation health failed: keep matching new code/data; inspect journal.'
+ready=0
+for attempt in {1..15}; do
+  if /opt/svog-gastro/scripts/healthcheck.sh; then ready=1; break; fi
+  if (( attempt < 15 )); then sleep 1; fi
+done
+(( ready == 1 )) || die 'Post-activation health failed: keep matching new code/data; inspect journal.'
 printf 'Updated to %s; rollback bundle %s\n' "$NEW_RELEASE" "$backup"

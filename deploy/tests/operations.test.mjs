@@ -720,3 +720,24 @@ test(
     }
   },
 );
+
+test('accepted update waits for readiness and never restores after LAN activation', () => {
+ const source=readFileSync(join(root,'deploy/scripts/update.sh'),'utf8');
+ const tail=source.slice(source.indexOf('phase=accepted'));
+ const fixture=`set -Eeuo pipefail
+count=0
+systemctl() { :; }
+sleep() { :; }
+die() { exit 1; }
+health() { count=$((count+1)); [[ $count -ge $READY_AT ]]; }
+NEW_RELEASE=new
+backup=bundle
+`;
+ const body=tail.replaceAll('/opt/svog-gastro/scripts/healthcheck.sh','health').replace('trap - EXIT', "trap 'echo ATTEMPTS=$count' EXIT");
+ for(const [ready,status,attempts] of [[4,0,4],[99,1,15]]) {
+  const result=spawnSync(bash,['-c',fixture+'\ntrap \'echo ATTEMPTS=$count\' EXIT\n'+body],{encoding:'utf8',env:{...process.env,READY_AT:String(ready)}});
+  assert.equal(result.status,status,result.stderr);
+  assert.match(result.stdout,new RegExp('ATTEMPTS='+attempts+'\\b'));
+ }
+ assert.doesNotMatch(tail,/app_cli restore|activate_release "\$old"|trap recover/);
+});
