@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
-import {berlinDay,type InvoicePreview} from '@svog/shared';
+import { readFileSync } from 'node:fs';
+import { berlinDay, type InvoicePreview } from '@svog/shared';
 
 export interface PdfInvoiceIssuer {
   name:string; street:string; postalCode:string; city:string; email?:string; phone?:string;
@@ -9,48 +10,64 @@ export type PdfInvoiceSnapshot=InvoicePreview & {number:string;issuer:PdfInvoice
 const require=createRequire(import.meta.url);
 const pdfmake=require('pdfmake/build/pdfmake.js');
 pdfmake.addVirtualFileSystem(require('pdfmake/build/vfs_fonts.js'));
+const logo='data:image/png;base64,'+readFileSync(new URL('../assets/vereinslogo.png',import.meta.url)).toString('base64');
+const mm=(value:number)=>value*72/25.4;
+const ink='#1A3560', muted='#566171', rule='#D8DDE3';
 const money=(value:number)=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(value/100);
-const date=(value:string)=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin'}).format(new Date(value.length===10?value+'T12:00:00Z':value));
+const date=(value:string)=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(value.length===10?value+'T12:00:00Z':value));
+const month=(value:string)=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',month:'long',year:'numeric'}).format(new Date(value+'-15T12:00:00Z'));
 
-/** Produces the complete offline document once; callers archive these original bytes. */
+/** Erzeugt ein druckfreundliches A4-Original mit lokalem Logo und Fensteranschrift nach Form B. */
 export async function renderInvoicePdf(s:PdfInvoiceSnapshot):Promise<Buffer>{
   const i=s.issuer;
-  const footerColumns=[
-    [i.name,i.street,`${i.postalCode} ${i.city}`,i.representative&&`Vertretung: ${i.representative}`,i.clubNumber&&`Vereinsnummer: ${i.clubNumber}`],
-    [i.phone&&`Telefon: ${i.phone}`,i.email,i.taxNumber&&`Steuernummer: ${i.taxNumber}`,i.creditorId&&`Gläubiger-ID: ${i.creditorId}`],
-    [i.bankName,`IBAN: ${i.iban}`,i.bic&&`BIC: ${i.bic}`]
-  ].map(lines=>({stack:lines.filter(Boolean).map(text=>({text,margin:[0,0,0,3]})),width:'*'}));
-  const rows=s.lines.map(l=>[
-    {text:[`${date(l.date)} · ${l.name}${l.size?' '+l.size:''}`,{text:`\nLeistungsmonat ${berlinDay(l.date).slice(0,7)}`,fontSize:8,color:'#444444'}]},
+  const iban=i.iban.replace(/\s/g,'').replace(/(.{4})/g,'$1 ').trim();
+  const footerColumn=(title:string,lines:(string|undefined)[])=>({width:'*',stack:[{text:title,bold:true,color:ink,fontSize:7,margin:[0,0,0,5]},...lines.filter(Boolean).map(text=>({text,margin:[0,0,0,2]}))]});
+  const header=(page:number):any=>page===1?{stack:[
+    {image:logo,fit:[mm(18),mm(23)],absolutePosition:{x:mm(25),y:mm(13)}},
+    {text:'SV OG Kaufungen',fontSize:20,bold:true,color:ink,absolutePosition:{x:mm(49),y:mm(16)}},
+    {text:'VEREINSVERPFLEGUNG · RECHNUNG',fontSize:8,characterSpacing:1.1,color:muted,absolutePosition:{x:mm(49),y:mm(26)}},
+    {canvas:[{type:'line',x1:mm(25),y1:mm(39),x2:mm(190),y2:mm(39),lineWidth:0.6,lineColor:rule}],absolutePosition:{x:0,y:0}},
+    // Form B: Anschriftfeld x20/y45, 85x45 mm; Text eingerückt auf x25.
+    {columns:[{width:mm(80),text:`${i.name} · ${i.street} · ${i.postalCode} ${i.city}`,fontSize:6.3,lineHeight:1.1,color:muted}],absolutePosition:{x:mm(25),y:mm(48)}},
+    {columns:[{width:mm(80),stack:[s.personName,s.billing?.street??'',`${s.billing?.postalCode??''} ${s.billing?.city??''}`,...(s.billing?.country&&!['DE','Deutschland','Germany'].includes(s.billing.country)?[s.billing.country]:[])].map(text=>({text})),fontSize:10,lineHeight:1.15}],absolutePosition:{x:mm(25),y:mm(63.5)}},
+    {stack:[{text:'RECHNUNGSDATEN',fontSize:7,bold:true,color:muted,characterSpacing:0.7,margin:[0,0,0,8]},
+      {text:s.number,fontSize:13,bold:true,color:ink,margin:[0,0,0,10]},
+      {table:{widths:[mm(29),mm(33)],body:[['Rechnungsdatum',date(s.issuedAt)],['Leistungsmonat',month(s.month)],['Zahlbar bis',date(s.dueOn)],...(s.memberNumber?[['Mitgliedsnummer',s.memberNumber]]:[])]},fontSize:8.5,layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>2,paddingTop:()=>0,paddingBottom:()=>6}}],width:mm(62),absolutePosition:{x:mm(128),y:mm(48)}},
+    {canvas:[105,210].map(y=>({type:'line',x1:mm(3),x2:mm(5),y1:mm(y),y2:mm(y),lineColor:'#9AA3AE',lineWidth:0.4})),absolutePosition:{x:0,y:0}}
+  ]}:{columns:[{image:logo,fit:[mm(9),mm(11)]},{text:`SV OG Kaufungen · Rechnung ${s.number}`,fontSize:9,color:muted,margin:[12,7,0,0]}],margin:[mm(25),mm(10),mm(20),0]};
+  const itemRows=s.lines.map((l,n)=>[
+    {text:String(n+1),color:muted},
+    {stack:[{text:`${l.name}${l.size?' · '+l.size:''}`,bold:true},{text:`${date(l.date)} · Leistungsmonat ${month(berlinDay(l.date).slice(0,7))}`,fontSize:7.5,color:muted,margin:[0,2,0,0]}]},
     {text:String(l.quantity),alignment:'right'},
     {text:money(l.unitPrice),alignment:'right'},
     {text:money(l.originalGross),alignment:'right'}
   ]);
   const content:any[]=[
-    {text:`${i.name} · ${i.street} · ${i.postalCode} ${i.city}`,fontSize:8,margin:[0,0,0,16]},
-    {columns:[
-      {width:'*',stack:[s.personName,s.billing?.street??'',`${s.billing?.postalCode??''} ${s.billing?.city??''}`,s.billing?.country??''].filter(Boolean)},
-      {width:190,stack:[{text:'RECHNUNG',bold:true,fontSize:17,margin:[0,0,0,10]},`Rechnungsnummer: ${s.number}`,`Rechnungsdatum: ${date(s.issuedAt)}`,`Leistungsmonat: ${s.month}`,s.memberNumber?`Mitgliedsnummer: ${s.memberNumber}`:''].filter(Boolean)}
-    ],margin:[0,0,0,35]},
-    {text:'Wir berechnen Ihnen folgende Verzehrleistungen:',margin:[0,0,0,12]},
-    {table:{headerRows:1,dontBreakRows:true,widths:['*',42,68,72],body:[
-      ['Bezeichnung','Menge','Preis','Gesamt'].map((text,index)=>({text,bold:true,alignment:index?'right':'left'})),...rows
-    ]},layout:{hLineWidth:(n:number)=>n===0?0:0.5,vLineWidth:()=>0,hLineColor:()=>'#000000',paddingTop:()=>7,paddingBottom:()=>7},margin:[0,0,0,16]},
-    {columns:[{width:'*',text:''},{width:240,table:{widths:['*',85],body:[
-      ['Verzehr gesamt',{text:money(s.originalGross),alignment:'right'}],
-      ['Bereits bezahlt / verrechnet',{text:money(-s.paidBeforeIssue),alignment:'right'}],
-      [{text:'Rechnungsbetrag',bold:true},{text:money(s.total),bold:true,alignment:'right'}]
-    ]},layout:'noBorders'}]},
-    {text:'Gemäß §19 UStG wird keine Umsatzsteuer berechnet.',fontSize:9,margin:[0,16,0,14]},
-    {text:`Bitte überweisen Sie ${money(s.total)} bis zum ${date(s.dueOn)}.\nVerwendungszweck: ${s.number}`,margin:[0,0,0,16]}
+    {text:'',margin:[0,0,0,mm(60)]},
+    {columns:[{text:'Rechnung',fontSize:19,bold:true,color:ink},{text:`Verzehrabrechnung bis ${month(s.month)}`,fontSize:10,color:muted,alignment:'right',margin:[0,6,0,0]}],margin:[0,0,0,14]},
+    {table:{headerRows:1,keepWithHeaderRows:1,dontBreakRows:true,widths:[20,'*',35,58,65],body:[['Pos.','Bezeichnung / Leistungstag','Menge','Einzelpreis','Gesamt'].map((text,n)=>({text,bold:true,color:ink,fontSize:8,alignment:n>1?'right':'left'})),...itemRows]},layout:{hLineWidth:(n:number)=>n===1?0.8:n>1?0.35:0,vLineWidth:()=>0,hLineColor:(n:number)=>n===1?ink:rule,paddingLeft:()=>5,paddingRight:()=>5,paddingTop:()=>6,paddingBottom:()=>6},margin:[-5,0,-5,8]},
+    {unbreakable:true,stack:[
+      {columns:[{width:'*',text:''},{width:265,table:{widths:['*',80],body:[
+        [{text:'Verzehr gesamt',color:muted},{text:money(s.originalGross),alignment:'right'}],
+        [{text:'Bereits bezahlt / verrechnet',color:muted},{text:money(-s.paidBeforeIssue),alignment:'right'}],
+        [{text:'Rechnungsbetrag',bold:true,fontSize:13,color:ink},{text:money(s.total),bold:true,fontSize:15,color:ink,alignment:'right'}]
+      ]},layout:{hLineWidth:(n:number)=>n===2?0.8:0,vLineWidth:()=>0,hLineColor:()=>ink,paddingTop:(n:number)=>n===2?10:4,paddingBottom:()=>6,paddingLeft:()=>0,paddingRight:()=>0}}]},
+      {text:'Gemäß §19 UStG wird keine Umsatzsteuer berechnet.',fontSize:8.5,color:muted,margin:[0,8,0,12]},
+      {text:'Zahlung per Überweisung',fontSize:11,bold:true,color:ink,margin:[0,0,0,6]},
+      {text:`Bitte überweisen Sie ${money(s.total)} bis zum ${date(s.dueOn)} auf das folgende Vereinskonto.`,margin:[0,0,0,6]},
+      {table:{widths:[85,'*'],body:[['Bank',i.bankName??''],['IBAN',iban],[{text:'Verwendungszweck',bold:true},{text:s.number,bold:true,color:ink}]]},fontSize:9,layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>10,paddingTop:()=>2,paddingBottom:()=>2}}
+    ]}
   ];
-  if(s.previousInvoices.length)content.push({text:'Frühere offene Rechnungen (nur zur Information)',bold:true,margin:[0,10,0,6]},
-    {text:'Die folgenden Restbeträge sind im Rechnungsbetrag oben nicht enthalten.',fontSize:9,margin:[0,0,0,6]},
-    {table:{headerRows:1,widths:['*',100,90],body:[['Rechnungsnummer','Leistungsmonat','Offener Betrag'],...s.previousInvoices.map(v=>[v.number,v.month,{text:money(v.open),alignment:'right'}])]},layout:'lightHorizontalLines'});
-  const definition:any={pageSize:'A4',pageMargins:[45,45,45,125],defaultStyle:{font:'Roboto',fontSize:10,color:'#000000'},
-    info:{title:`Rechnung ${s.number}`,author:i.name,subject:`Leistungsmonat ${s.month}`},content,
-    footer:(page:number,pages:number)=>({margin:[45,12,45,0],stack:[{canvas:[{type:'line',x1:0,y1:0,x2:505,y2:0,lineWidth:0.5}],margin:[0,0,0,9]},{columns:footerColumns,fontSize:7},{text:`${s.number} · Seite ${page} von ${pages}`,fontSize:7,alignment:'right',margin:[0,7,0,0]}]})};
-  if(s.testEnvironment)definition.watermark={text:'TEST',color:'gray',opacity:0.12,bold:true};
-  const bytes=await pdfmake.createPdf(definition).getBuffer();
-  return Buffer.from(bytes);
+  if(s.previousInvoices.length)content.push({text:'Frühere offene Rechnungen',fontSize:10,bold:true,color:ink,margin:[0,10,0,4]},
+    {text:'Nur zur Information: Diese Restbeträge sind nicht im neuen Rechnungsbetrag enthalten.',fontSize:8.5,color:muted,margin:[0,0,0,6]},
+    {table:{headerRows:1,dontBreakRows:true,widths:['*',110,90],body:[['Rechnungsnummer','Leistungsmonat','Noch offen'].map((text,n)=>({text,bold:true,fontSize:8,color:ink,alignment:n===2?'right':'left'})),...s.previousInvoices.map(v=>[v.number,month(v.month),{text:money(v.open),alignment:'right'}])]},fontSize:9,layout:'lightHorizontalLines'});
+  const definition:any={pageSize:'A4',pageMargins:[mm(25),mm(32),mm(20),mm(42)],defaultStyle:{font:'Roboto',fontSize:9.5,lineHeight:1.2,color:'#202A36'},
+    info:{title:`Rechnung ${s.number}`,author:i.name,subject:`Leistungsmonat ${s.month}`},background:(page:number)=>page===1?header(1):null,header:(page:number)=>page>1?header(page):null,content,
+    footer:(page:number,pages:number)=>({margin:[mm(25),mm(4),mm(20),0],stack:[
+      {canvas:[{type:'line',x1:0,y1:0,x2:mm(165),y2:0,lineWidth:0.6,lineColor:rule}],margin:[0,0,0,10]},
+      {columns:[footerColumn('VEREIN',[i.name,i.street,`${i.postalCode} ${i.city}`,i.representative,i.clubNumber&&`Vereins-Nr. ${i.clubNumber}`]),footerColumn('KONTAKT',[i.phone,i.email,i.creditorId&&`Gläubiger-ID: ${i.creditorId}`,i.taxNumber&&`Steuernummer: ${i.taxNumber}`]),footerColumn('BANKVERBINDUNG',[i.bankName,`IBAN: ${iban}`,i.bic&&`BIC: ${i.bic}`])],columnGap:16,fontSize:7,lineHeight:1.1,color:muted},
+      {text:`${s.number} · Seite ${page} von ${pages}`,fontSize:7,color:muted,alignment:'right',margin:[0,9,0,0]}
+    ]})};
+  if(s.testEnvironment)definition.watermark={text:'TEST',color:'gray',opacity:0.06,bold:true};
+  return Buffer.from(await pdfmake.createPdf(definition).getBuffer());
 }

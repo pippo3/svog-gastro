@@ -1,20 +1,39 @@
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import type { BillingProfile, InvoicePreview, InvoiceSummary } from '@svog/shared';
 import { AppStore, requestId } from './app-store.service';
 /** Verwaltet geschützte Rechnungen ohne Speicherung vertraulicher Daten im Browser. */
-@Component({selector:'app-invoices',standalone:true,imports:[FormsModule],templateUrl:'./invoices.html',styles:[`
+@Component({selector:'app-invoices',standalone:true,imports:[FormsModule,DatePipe],templateUrl:'./invoices.html',styles:[`
     :host {display:block; min-width:0;}
+    .invoice-workspace {padding:0 32px;}
+    .invoice-section {padding:32px 0; min-width:0;}
+    .invoice-section + .invoice-section {border-top:1px solid var(--color-border);}
+    h2 {margin:0 0 10px; font-size:22px; line-height:1.3;}
+    .section-description {margin:0 0 24px; color:var(--color-text-secondary); line-height:1.65;}
+    .range-form {gap:20px;}
     .range-form > div {min-width:0;}
     .field {max-width:100%;}
     .button {max-width:100%; white-space:normal; overflow-wrap:normal; word-break:normal;}
-    .notice {overflow-wrap:anywhere;}
-    .invoice-card {display:block; padding:20px; margin:16px 0; border:1px solid var(--color-border); border-radius:var(--radius); overflow-wrap:anywhere;}
-    .invoice-card-heading {display:flex; flex-wrap:wrap; gap:8px; align-items:baseline;}
+    .invoice-hint {margin:20px 0 0; color:var(--color-text-secondary); font-size:13px; line-height:1.75;}
+    .invoice-message {margin:0 0 24px; padding:16px; background:var(--color-success-soft); border-radius:var(--radius-control);}
+    .invoice-actions,.invoice-card-actions {display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:24px;}
+    .invoice-table {overflow-x:auto; margin:24px 0 0;}
+    .invoice-total-panel {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:28px; align-items:center; margin-top:28px; padding:28px; background:var(--color-background); border:1px solid var(--color-border); border-radius:var(--radius);}
+    .total-label {display:block; font-size:14px; color:var(--color-text-secondary); margin-bottom:8px;}
+    .total-amount {display:block; font-size:32px; line-height:1.3; color:var(--color-primary); margin-bottom:8px;}
+    .issue-action p {margin:12px 0 0; line-height:1.6;}
+    .information-label {display:inline-block; padding:5px 9px; margin:0 0 14px; border-radius:6px; background:var(--color-info-soft); color:var(--color-info); font-size:12px;}
+    .previous-invoice-row {display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; padding:14px 0; border-top:1px solid var(--color-border);}
+    .invoice-empty {margin:0; padding:20px; background:var(--color-background); color:var(--color-text-secondary); border-radius:var(--radius-control); line-height:1.6;}
+    .invoice-card {display:block; padding:24px; margin:20px 0 0; border:1px solid var(--color-border); border-radius:var(--radius); overflow-wrap:anywhere;}
+    .invoice-card-heading {display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:baseline;}
     .invoice-card-heading strong {white-space:nowrap;}
-    .invoice-card p {margin:12px 0; line-height:1.6;}
-    .invoice-card-actions {display:flex; flex-wrap:wrap; gap:12px; align-items:center;}
+    .invoice-card-heading span {color:var(--color-text-secondary); font-size:13px;}
+    .invoice-card p {margin:16px 0; line-height:1.6;}
     .invoice-card-actions .button {flex:0 1 auto;}
+    .invoice-cancellation {margin-top:24px; padding:24px; border:1px solid var(--color-error); border-radius:var(--radius);}
+    @media(max-width:700px){.invoice-workspace{padding:0 20px;}.invoice-section{padding:28px 0;}.invoice-total-panel{grid-template-columns:1fr;padding:20px;gap:24px;}.invoice-card{padding:20px;}h2{font-size:20px;}}
   `]})
 export class InvoicesComponent {
   store = inject(AppStore);

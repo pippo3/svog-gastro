@@ -17,6 +17,8 @@ test('invoice UI issues immutable PDF and bank partial receipt settles only real
  await page.getByLabel('Straße und Hausnummer').fill('Private Syntheticstraße 1');await page.getByLabel('Postleitzahl',{exact:true}).fill('00000');await page.getByLabel('Ort',{exact:true}).fill('Teststadt');
  await page.getByRole('button',{name:'Adresse speichern',exact:true}).click();await expect(page.getByRole('status')).toContainText('gespeichert');
  await page.getByRole('button',{name:'Rechnung prüfen',exact:true}).click();await expect(page.getByRole('heading',{name:/Vorschau/})).toBeVisible();
+ for(const [width,height] of [[1280,800],[800,1280],[390,844]]){await page.setViewportSize({width,height});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('invoice-preview-'+width+'.png'),fullPage:true});}
+ await page.setViewportSize({width:1280,height:800});
  await page.getByRole('button',{name:/Verbindlich ausstellen/}).click();await expect(page.getByRole('status')).toContainText('kein Zahlungseingang');
  const invoices=await (await api.get('/api/v1/admin/invoices?personId='+person.id)).json(),invoice=invoices.invoices[0];expect(invoice.total).toBe(300);expect(invoice.open).toBe(300);
  const downloading=page.waitForEvent('download');await page.getByRole('link',{name:'Original-PDF herunterladen'}).click();const download=await downloading,path=info.outputPath('original.pdf');await download.saveAs(path);const original=await readFile(path);expect(original.subarray(0,5).toString()).toBe('%PDF-');
