@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { createEpcQrCode } from './epc-qr.js';
 import { berlinDay, type InvoicePreview } from '@svog/shared';
 
 export interface PdfInvoiceIssuer {
@@ -20,6 +21,7 @@ const month=(value:string)=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Be
 /** Erzeugt ein druckfreundliches A4-Original mit lokalem Logo und Fensteranschrift nach Form B. */
 export async function renderInvoicePdf(s:PdfInvoiceSnapshot):Promise<Buffer>{
   const i=s.issuer;
+  const paymentQr=await createEpcQrCode({name:i.name,iban:i.iban,bic:i.bic,amount:s.total,reference:s.number});
   const iban=i.iban.replace(/\s/g,'').replace(/(.{4})/g,'$1 ').trim();
   const footerColumn=(title:string,lines:(string|undefined)[])=>({width:'*',stack:[{text:title,bold:true,color:ink,fontSize:7,margin:[0,0,0,5]},...lines.filter(Boolean).map(text=>({text,margin:[0,0,0,2]}))]});
   const header=(page:number):any=>page===1?{stack:[
@@ -51,16 +53,19 @@ export async function renderInvoicePdf(s:PdfInvoiceSnapshot):Promise<Buffer>{
         [{text:'Verzehr gesamt',color:muted},{text:money(s.originalGross),alignment:'right'}],
         [{text:'Bereits bezahlt / verrechnet',color:muted},{text:money(-s.paidBeforeIssue),alignment:'right'}],
         [{text:'Rechnungsbetrag',bold:true,fontSize:13,color:ink},{text:money(s.total),bold:true,fontSize:15,color:ink,alignment:'right'}]
-      ]},layout:{hLineWidth:(n:number)=>n===2?0.8:0,vLineWidth:()=>0,hLineColor:()=>ink,paddingTop:(n:number)=>n===2?10:4,paddingBottom:()=>6,paddingLeft:()=>0,paddingRight:()=>0}}]},
-      {text:'Gemäß §19 UStG wird keine Umsatzsteuer berechnet.',fontSize:8.5,color:muted,margin:[0,8,0,12]},
-      {text:'Zahlung per Überweisung',fontSize:11,bold:true,color:ink,margin:[0,0,0,6]},
-      {text:`Bitte überweisen Sie ${money(s.total)} bis zum ${date(s.dueOn)} auf das folgende Vereinskonto.`,margin:[0,0,0,6]},
-      {table:{widths:[85,'*'],body:[['Bank',i.bankName??''],['IBAN',iban],[{text:'Verwendungszweck',bold:true},{text:s.number,bold:true,color:ink}]]},fontSize:9,layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>10,paddingTop:()=>2,paddingBottom:()=>2}}
+      ]},layout:{hLineWidth:(n:number)=>n===2?0.8:0,vLineWidth:()=>0,hLineColor:()=>ink,paddingTop:(n:number)=>n===2?8:4,paddingBottom:()=>6,paddingLeft:()=>0,paddingRight:()=>0}}]},
+      {text:'Gemäß §19 UStG wird keine Umsatzsteuer berechnet.',fontSize:8.5,color:muted,margin:[0,6,0,9]},
+      {columns:[{width:'*',stack:[
+        {text:'Zahlung per Überweisung',fontSize:11,bold:true,color:ink,margin:[0,0,0,5]},
+        {text:`Bitte überweisen Sie ${money(s.total)} bis zum ${date(s.dueOn)} auf das folgende Vereinskonto.`,margin:[0,0,0,6]},
+        {table:{widths:[85,'*'],body:[['Bank',i.bankName??''],['IBAN',iban],[{text:'Verwendungszweck',bold:true},{text:s.number,bold:true,color:ink}]]},fontSize:9,layout:{hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>0,paddingRight:()=>10,paddingTop:()=>2,paddingBottom:()=>2}},
+        ...(paymentQr?[{text:'Mit Banking-App scannen. Teilzahlungen bitte vom Betrag abziehen.',fontSize:7.5,color:muted,margin:[0,8,0,0]}]:[])
+      ]},...(paymentQr?[{width:mm(34),stack:[{text:'GiroCode',fontSize:7,color:muted,alignment:'center',margin:[0,0,0,2]},{svg:paymentQr.svg,width:mm(32)}]}]:[])],columnGap:16}
     ]}
   ];
-  if(s.previousInvoices.length)content.push({text:'Frühere offene Rechnungen',fontSize:10,bold:true,color:ink,margin:[0,10,0,4]},
-    {text:'Nur zur Information: Diese Restbeträge sind nicht im neuen Rechnungsbetrag enthalten.',fontSize:8.5,color:muted,margin:[0,0,0,6]},
-    {table:{headerRows:1,dontBreakRows:true,widths:['*',110,90],body:[['Rechnungsnummer','Leistungsmonat','Noch offen'].map((text,n)=>({text,bold:true,fontSize:8,color:ink,alignment:n===2?'right':'left'})),...s.previousInvoices.map(v=>[v.number,month(v.month),{text:money(v.open),alignment:'right'}])]},fontSize:9,layout:'lightHorizontalLines'});
+  if(s.previousInvoices.length)content.push({unbreakable:s.previousInvoices.length<=3,stack:[{text:'Frühere offene Rechnungen',fontSize:10,bold:true,color:ink,margin:[0,8,0,4]},
+    {text:'Nur zur Information: Diese Restbeträge sind nicht im neuen Rechnungsbetrag enthalten.',fontSize:8.5,color:muted,margin:[0,0,0,4]},
+    {table:{headerRows:1,keepWithHeaderRows:1,dontBreakRows:true,widths:['*',110,90],body:[['Rechnungsnummer','Leistungsmonat','Noch offen'].map((text,n)=>({text,bold:true,fontSize:8,color:ink,alignment:n===2?'right':'left'})),...s.previousInvoices.map(v=>[v.number,month(v.month),{text:money(v.open),alignment:'right'}])]},fontSize:9,layout:'lightHorizontalLines'}]});
   const definition:any={pageSize:'A4',pageMargins:[mm(25),mm(32),mm(20),mm(42)],defaultStyle:{font:'Roboto',fontSize:9.5,lineHeight:1.2,color:'#202A36'},
     info:{title:`Rechnung ${s.number}`,author:i.name,subject:`Leistungsmonat ${s.month}`},background:(page:number)=>page===1?header(1):null,header:(page:number)=>page>1?header(page):null,content,
     footer:(page:number,pages:number)=>({margin:[mm(25),mm(4),mm(20),0],stack:[
