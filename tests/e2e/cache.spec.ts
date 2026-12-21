@@ -19,10 +19,11 @@ test(
     const app = express();
     app.use(helmet());
     mountWebAssets(app, root);
-    const server = app.listen(0, '127.0.0.1');
+    // Port 4181 ist für diesen Test reserviert; zufällige Ports können im Browser gesperrt sein.
+    const server = app.listen(4181, '127.0.0.1');
     await new Promise<void>(
       /**
-       * Wartet auf den lokalen Testserver mit freiem Port.
+       * Wartet auf den lokalen Cache-Testserver auf Port 4181.
        * @param done - Freigabe nach erfolgreichem Serverstart.
        */
       (done) => {
