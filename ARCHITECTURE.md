@@ -115,3 +115,13 @@ Teilzahlungen mit Rechnungsreferenz bedienen zuerst deren Positionen; Barzahlung
 Ausstellerdaten liegen optional au�erhalb des Repositorys in `/etc/svog-gastro/invoicing.json`; fehlende Konfiguration verhindert nur die Ausstellung. Konfigurierte Ausstellerdateien werden zusammen mit Datenbank, PDF-Archiv und Konfiguration gesichert und beim administrativen Restore an den festen Pfad zur�ckgespielt. Testbetrieb verwendet eine eigene Datenbank, Schl�ssel und Cookie-Pr�fixe; `bootstrap.testEnvironment` und die PDF-Testkennzeichnung machen ihn sichtbar.
 
 Rechnungs-PDFs integrieren einen offline erzeugten EPC-QR-Code über apps/api/src/epc-qr.ts und qrcode. Zahlungsdaten kommen ausschließlich aus dem unveränderlichen Rechnungssnapshot; der Code enthält den ursprünglichen Rechnungsbetrag und die Rechnungsnummer. Ungeeignete Daten ergeben eine manuelle Zahlungsanweisung. QR-Erzeugung löst weder Überweisung noch Zahlungseingang aus.
+
+## Rechnungswasserzeichen und bestehende Test-PDFs · 20.12.2026
+
+Auf ausdrücklichen Betreiberwunsch werden Rechnungs-PDFs auch im Testsystem ohne TEST-Wasserzeichen erzeugt. Die getrennte Datenbank, Schlüssel und Cookie-Präfixe sowie `bootstrap.testEnvironment` bleiben erhalten. Produktionsrechnungen bleiben unveränderliche Originale. Für bereits erzeugte Testrechnungen ist einmalig eine reine Layoutkorrektur erlaubt: `refresh-test-invoices` rendert aus dem unveränderten archivierten Snapshot neu, sichert vorher die ursprüngliche SQLite-Datenbank und protokolliert jedes ersetzte PDF. Rechnungsnummer, Snapshot, Forderungen und Zahlungen ändern sich dabei nicht.
+
+## Logische Löschung von Mitgliedern und Gästen · 20.12.2026
+
+Migration `0004_person_soft_delete.sql` ergänzt `people.deleted` als verpflichtendes 0/1-Flag mit Standardwert 0. Vorhandene Personen bleiben aktiv; Stammdaten und sämtliche Fremdschlüssel werden erhalten. Ein Mitglied oder Gast darf ausschließlich durch Kassierer oder Vorstand und nur in einer unmittelbaren Transaktion gelöscht werden, wenn der Kontosaldo exakt null ist und keine wirksame Rechnungsforderung mehr offensteht. Kennzeichnung, Widerruf persönlicher Sitzungen, Audit-Ereignis und Idempotenznachweis werden gemeinsam gespeichert.
+
+Die öffentliche Personenauswahl und die aktiven Verwaltungslisten enthalten keine gelöschten Personen. Der geschützte Verwaltungszustand enthält sie weiterhin für historische Namen und Zuordnungen. Neue Buchungen, Zahlungen, Rechnungen, Stammdatenänderungen und nachträgliche finanzielle Änderungen gegen gelöschte Konten sind gesperrt. Rechnungsarchiv, Buchungen, Zahlungen und Monatsbelege bleiben lesbar und rechnerisch erhalten. Eine Wiederherstellung gelöschter Personen ist nicht Bestandteil dieser Erweiterung.

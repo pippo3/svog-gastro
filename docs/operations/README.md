@@ -182,7 +182,7 @@ Die beiden Flags bestätigen eine tatsächliche Betreiberentscheidung; der Helfe
 
 ## Monatsabschluss und Belegkorrekturen
 
-Nur tatsächlich erhaltene Zahlungen erfassen und das richtige Zahlungsdatum sowie bar/Überweisung wählen. Der Monatsbeleg zählt Barzahlungen nach ihrem Zahlungsmonat, einschließlich Ausgleich alter Forderungen. Überweisungen stehen separat und erhöhen die Bargeldsumme nicht.
+Nur tatsächlich erhaltene Zahlungen erfassen und das richtige Zahlungsdatum sowie bar/Überweisung wählen. Der Monatsbeleg zeigt Barzahlungen und tatsächlich eingegangene Banküberweisungen nach ihrem Zahlungsmonat getrennt, einschließlich Ausgleich alter Forderungen. Die Gesamteinnahmen ergeben sich aus Bar- und Bankeingängen; Überweisungen erhöhen die Bargeldsumme nicht. Eine ausgestellte Rechnung allein wird nicht als Zahlungseingang gezählt. Ansicht und erste PDF-Seite zeigen alle drei Summen.
 
 Den endgültigen PDF-Beleg zur Buchung außerhalb der Anwendung archivieren und mit dem Buchungsstempel versehen. Der Export ist eine Berechnung aus dem aktuellen Datenstand, kein unveränderliches Belegarchiv. Spätere Korrekturen können einen erneut erzeugten Beleg verändern; Originalbeleg aufbewahren und die Korrektur nachvollziehbar zuordnen.
 
@@ -216,3 +216,23 @@ Nach Prüfung die private Übertragungsdatei entfernen und Dienste wieder starte
 Persönliche Startpasswörter werden zufällig pro Konto erzeugt und ausschließlich
 in einer root-geschützten Datei außerhalb des Repositorys übergeben. Weder Passwörter
 noch produktive Stammdaten gehören in Betriebsprotokolle oder öffentliche Commits.
+
+### Rechnungs-PDFs im getrennten Testsystem (20.12.2026)
+
+Rechnungen werden auf Betreiberwunsch ohne Wasserzeichen gedruckt. Bestehende Testrechnungen können bei gestopptem Testdienst einmalig aus ihren archivierten Snapshots neu gerendert werden:
+
+```bash
+node "$(readlink -f /opt/svog-gastro/app)/apps/api/dist/refresh-test-invoices.js" \
+  --test --database /var/lib/svog-gastro-test/database/svog.db \
+  --backup-directory /var/backups/svog-gastro
+```
+
+Den tatsächlichen Testdatenbankpfad aus `/etc/svog-gastro/test.env` verwenden. Das Backupverzeichnis muss bereits existieren und geschützt sein. Der Helfer akzeptiert nur einen bestehenden Datenbankpfad innerhalb `svog-gastro-test` und ausschließlich Snapshots mit `testEnvironment:true`. Er sichert und prüft die ursprüngliche Datenbank, ersetzt die PDFs gemeinsam in einer Transaktion und ergänzt Audit-Ereignisse. Nummern, Snapshots, Rechnungsansprüche und Zahlungen bleiben erhalten. Produktionsrechnungen werden nicht verändert. Diese bewusste Testkorrektur ist kein normaler Bestandteil späterer Rechnungsdownloads.
+
+Ein Deployment nicht committeter Änderungen verwendet ein separat gebautes Quellarchiv. Dessen SHA256 sowie der zugrunde liegende Git-Commit werden im Release dokumentiert; es wird kein Git-Commit oder Push ausgelöst. Beide vorhandenen Dienste verwenden denselben geprüften Releasepfad und ihre bisherigen getrennten Konfigurationsdateien (Produktion 8080, Test 8081). Vor dem Umschalten werden beide Dienste gestoppt und beide Datenbestände gesichert. Das vorherige Release bleibt als Rückfallmöglichkeit erhalten. Eine Rücknahme nach erneuter Freigabe für Buchungen darf die zwischenzeitlichen Finanzdaten nicht überschreiben.
+
+### Mitglieder und Gäste logisch löschen
+
+Die Löschaktion steht in den Mitglieder- und Gästelisten zur Verfügung. Nur bei exakt ausgeglichenem Konto ist sie bedienbar; der Server prüft unmittelbar vor dem Speichern zusätzlich alle Rechnungsforderungen. Erst alle Verzehrforderungen und tatsächlichen Zahlungen vollständig verbuchen. Historische Buchungen, Zahlungen und Rechnungen bleiben erhalten, die Person verschwindet aus der aktiven Auswahl. Bereits angemeldete persönliche Kontositzungen werden beendet. Die Mitgliedsnummer bleibt für die historische Person reserviert.
+
+Vor Deployment der Migration `0004_person_soft_delete.sql` konsistente Sicherungen der getrennten Produktiv- und Testdatenbanken erstellen. Beide Dienste vor Migration und Releasewechsel stoppen; alte Datenstände nicht mit neuem Code vermischen. Die Migration ergänzt lediglich die Löschkennzeichnung mit Standardwert 0; sie löscht keine Datensätze. Bei einer erforderlichen Schema-Rücknahme gehören vorheriger Code und gesicherter Datenstand zusammen. Nach neuer LAN-Freigabe keine automatische Wiederherstellung älterer Finanzdaten durchführen.
