@@ -7,6 +7,8 @@ test('offline invoice PDF embeds the logo and paginates long item lists',async()
  const short=await renderInvoicePdf(invoice),text=short.toString('latin1');
  assert.equal(short.subarray(0,5).toString(),'%PDF-');
  assert.match(text,/\/Subtype \/Image\b/);
+ // Testrechnungen sollen ohne halbtransparentes TEST-Wasserzeichen druckbar sein.
+ assert.equal(/\/ca 0\.06\b/.test(text), false, 'Rechnungs-PDF enthält noch ein TEST-Wasserzeichen');
  assert.equal((text.match(/\/Type \/Page\b/g)??[]).length,1);
  const long=await renderInvoicePdf({...invoice,lines:Array.from({length:65},(_,n)=>({...invoice.lines[0],bookingId:'b'+n})),total:13000,originalGross:13000});
  assert.ok((long.toString('latin1').match(/\/Type \/Page\b/g)??[]).length>1);

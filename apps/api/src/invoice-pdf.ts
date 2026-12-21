@@ -73,6 +73,5 @@ export async function renderInvoicePdf(s:PdfInvoiceSnapshot):Promise<Buffer>{
       {columns:[footerColumn('VEREIN',[i.name,i.street,`${i.postalCode} ${i.city}`,i.representative,i.clubNumber&&`Vereins-Nr. ${i.clubNumber}`]),footerColumn('KONTAKT',[i.phone,i.email,i.creditorId&&`Gläubiger-ID: ${i.creditorId}`,i.taxNumber&&`Steuernummer: ${i.taxNumber}`]),footerColumn('BANKVERBINDUNG',[i.bankName,`IBAN: ${iban}`,i.bic&&`BIC: ${i.bic}`])],columnGap:16,fontSize:7,lineHeight:1.1,color:muted},
       {text:`${s.number} · Seite ${page} von ${pages}`,fontSize:7,color:muted,alignment:'right',margin:[0,9,0,0]}
     ]})};
-  if(s.testEnvironment)definition.watermark={text:'TEST',color:'gray',opacity:0.06,bold:true};
   return Buffer.from(await pdfmake.createPdf(definition).getBuffer());
 }
