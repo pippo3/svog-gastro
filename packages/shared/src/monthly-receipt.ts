@@ -8,7 +8,7 @@ export interface ReceiptCategory { name:string; quantity:number; revenue:number;
 export interface MonthlyReceipt {
   month:string; monthLabel:string; start:string; end:string; reference:string; createdAt:string; createdBy:string;
   payers:ReceiptPayer[];payments:ReceiptPayment[];categories:ReceiptCategory[];
-  bankPayers:ReceiptPayer[];bankPayments:ReceiptPayment[];totalBank:number;
+  bankPayers:ReceiptPayer[];bankPayments:ReceiptPayment[];totalBank:number;totalReceived:number;
   totalCash:number;payerConsumption:number;totalConsumption:number;bookingCount:number;paymentCount:number;
 }
 export function receiptDay(timestamp:string):string {
@@ -23,6 +23,15 @@ function sumBooking(booking:Booking):number {
     const result=sum+line.price*line.quantity;if(!Number.isSafeInteger(result))throw Error('Der Verzehrbetrag ist zu groß.');return result;
   },0);
 }
+/**
+ * Erstellt den Monatsbeleg mit getrennten Bar- und Bankeingängen sowie deren Gesamtsumme.
+ * @param state - Bestätigter Datenbestand mit wirksamen Zahlungen und historischem Verzehr.
+ * @param month - Berichtsmonat im Format YYYY-MM; maßgeblich ist das Zahlungsdatum in Europe/Berlin.
+ * @param createdBy - Anzeigename der erstellenden Verwaltungsperson.
+ * @param now - Zeitpunkt für den Datenstand des erzeugten Belegs.
+ * @returns Getrennte Zahlungstabellen und Summen in ganzen Cent; Rechnungen allein zählen nicht als Einnahme.
+ * @throws Error Bei ungültigen Daten, fehlenden Personenbezügen oder nicht sicher darstellbaren Summen.
+ */
 export function createMonthlyReceipt(state:State,month:string,createdBy:string,now=new Date()):MonthlyReceipt {
   if(!validReceiptMonth(month))throw Error('Bitte einen gültigen Berichtsmonat auswählen.');
   if(state.payments.some(p=>!receiptDay(p.date)))throw Error('Ein Zahlungseingang enthält kein gültiges Zahlungsdatum. Bitte die Zahlung prüfen.');
@@ -46,6 +55,8 @@ export function createMonthlyReceipt(state:State,month:string,createdBy:string,n
   const bankMap=new Map<string,ReceiptPayer>();let totalBank=0;
   for(const p of bankPayments){const person=people.get(p.personId)!,row=bankMap.get(p.personId)||{id:p.personId,name:p.name,kind:person.kind,consumed:consumption.get(p.personId)||0,paid:0,paymentCount:0};row.paid+=p.amount;row.paymentCount++;totalBank+=p.amount;bankMap.set(p.personId,row);}
   if(!Number.isSafeInteger(totalBank))throw Error('Die Überweisungssumme ist zu groß.');
+  const totalReceived = totalCash + totalBank;
+  if (!Number.isSafeInteger(totalReceived)) throw Error('Die Gesamteinnahmen sind zu groß.');
   const bankPayers=[...bankMap.values()].sort((a,b)=>{const pa=people.get(a.id)!,pb=people.get(b.id)!;return pa.last.localeCompare(pb.last,'de')||pa.first.localeCompare(pb.first,'de');});
-  return {month,monthLabel:new Date(`${month}-01T12:00:00Z`).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:RECEIPT_TIME_ZONE}),start:`${month}-01`,end:`${month}-${lastDay}`,reference:`GASTRO-${month}`,createdAt:now.toISOString(),createdBy,payers,payments,bankPayers,bankPayments,totalBank,categories:[...categories.values()].sort((a,b)=>b.revenue-a.revenue),totalCash,payerConsumption:payers.reduce((s,p)=>s+p.consumed,0),totalConsumption,bookingCount:monthBookings.length,paymentCount:payments.length};
+  return {month,monthLabel:new Date(`${month}-01T12:00:00Z`).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:RECEIPT_TIME_ZONE}),start:`${month}-01`,end:`${month}-${lastDay}`,reference:`GASTRO-${month}`,createdAt:now.toISOString(),createdBy,payers,payments,bankPayers,bankPayments,totalBank,totalReceived,categories:[...categories.values()].sort((a,b)=>b.revenue-a.revenue),totalCash,payerConsumption:payers.reduce((s,p)=>s+p.consumed,0),totalConsumption,bookingCount:monthBookings.length,paymentCount:payments.length};
 }

@@ -41,3 +41,35 @@ test('signed correction receipt retains historical revenue and nets current quan
  const feb=createMonthlyReceipt(state,'2026-02','Kasse');assert.equal(feb.totalConsumption,-150);assert.deepEqual(feb.categories,[{name:'Drink',quantity:-1,revenue:-150}]);
  const cancelled={...state,bookings:[structuredClone(original)]};cancelled.bookings[0].cancelledAt=undefined;correctBooking(cancelled,original.id,null,'Storno',new Date('2026-02-10T12:00:00Z'));assert.equal(createMonthlyReceipt(cancelled,'2026-02','Kasse').totalConsumption,-300);
 });
+
+test('monthly receipt totals combine cash and bank once, including invoice-linked transfers',
+ /** Prüft die Monatseinnahmen ohne doppelte Anrechnung einer beglichenen Rechnung. */
+ () => {
+  const data = state();
+  data.payments.push({ id: 'bank-receipt', personId: 'm1', date: '2026-02-20T12:00:00Z', amount: 900, actor: 'Kasse', method: 'bank', invoiceId: 'invoice-1' });
+  const report = createMonthlyReceipt(data, '2026-02', 'Kasse');
+  assert.equal(report.totalCash, 1400);
+  assert.equal(report.totalBank, 900);
+  assert.equal(report.totalReceived, 2300);
+ });
+
+test('monthly receipt totals include bank-only months and are zero without incoming payments',
+ /** Prüft Monate ohne Bargeld und Monate mit ausschließlich unbezahltem Verzehr. */
+ () => {
+  const data = state();
+  data.payments = [{ id: 'bank-only', personId: 'm1', date: '2026-02-20T12:00:00Z', amount: 900, actor: 'Kasse', method: 'bank' }];
+  assert.equal(createMonthlyReceipt(data, '2026-02', 'Kasse').totalReceived, 900);
+  data.payments = [];
+  assert.equal(createMonthlyReceipt(data, '2026-02', 'Kasse').totalReceived, 0);
+ });
+
+test('combined monthly receipts reject overflow even when each payment method total is safe',
+ /** Verhindert eine ungenaue Gesamtsumme aus zwei noch einzeln darstellbaren Zahlungssummen. */
+ () => {
+  const data = state();
+  data.payments = [
+   { id: 'large-cash', personId: 'm1', date: '2026-02-20T12:00:00Z', amount: Number.MAX_SAFE_INTEGER, actor: 'Kasse', method: 'cash' },
+   { id: 'bank-cent', personId: 'm1', date: '2026-02-20T12:00:00Z', amount: 1, actor: 'Kasse', method: 'bank' },
+  ];
+  assert.throws(() => createMonthlyReceipt(data, '2026-02', 'Kasse'), /Gesamteinnahmen/);
+ });

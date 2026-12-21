@@ -191,7 +191,7 @@ export function receiptDocument(report: MonthlyReceipt, logo: string): TDocument
     },
     {
       table: {
-        widths: ['*', 100, 100],
+        widths: ['*', '*', '*'],
         body: [
           [
             {
@@ -209,9 +209,9 @@ export function receiptDocument(report: MonthlyReceipt, logo: string): TDocument
             },
             {
               stack: [
-                { text: 'Zahlende Personen', fontSize: 8, color: sand },
+                { text: 'PER BANK EINGEGANGEN', fontSize: 8, color: sand },
                 {
-                  text: String(report.payers.length),
+                  text: money(report.totalBank),
                   fontSize: 22,
                   bold: true,
                   color: ink,
@@ -222,9 +222,9 @@ export function receiptDocument(report: MonthlyReceipt, logo: string): TDocument
             },
             {
               stack: [
-                { text: 'Zahlungsvorgänge', fontSize: 8, color: sand },
+                { text: 'GESAMTEINNAHMEN', fontSize: 8, color: sand },
                 {
-                  text: String(report.paymentCount),
+                  text: money(report.totalReceived),
                   fontSize: 22,
                   bold: true,
                   color: ink,
@@ -280,7 +280,7 @@ export function receiptDocument(report: MonthlyReceipt, logo: string): TDocument
       columns: [
         {
           width: '*',
-          text: 'Die Einnahmensumme enthält ausschließlich erfasste Barzahlungen mit Zahlungsdatum in diesem Monat. Zahlungen für Verzehr aus Vormonaten sind enthalten. Verzehr ohne Zahlung und Banküberweisungen erhöhen diese Bargeldsumme nicht.',
+          text: 'Die Gesamteinnahmen umfassen die tatsächlich eingegangenen Barzahlungen und Banküberweisungen dieses Monats, auch für Verzehr aus Vormonaten. Die Bargeldsumme bleibt separat ausgewiesen. Eine ausgestellte Rechnung allein ist noch kein Zahlungseingang.',
           fontSize: 9,
           color: muted,
           lineHeight: 1.25,
@@ -495,7 +495,7 @@ export function receiptDocument(report: MonthlyReceipt, logo: string): TDocument
   if (report.bankPayments.length)
     content.push(
       {
-        text: (report.payments.length ? '3. ' : '2. ') + 'Banküberweisungen - zur Kenntnisnahme',
+        text: (report.payments.length ? '3. ' : '2. ') + 'Banküberweisungen - Zahlungseingänge',
         style: 'section',
         pageBreak: report.bankPayments.length ? 'before' : undefined,
         margin: [0, 18, 0, 8],

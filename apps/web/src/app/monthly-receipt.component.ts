@@ -127,7 +127,7 @@ export class MonthlyReceiptComponent implements OnDestroy {
         40000,
       );
       this.exportNotice.set(
-        `PDF für ${report.monthLabel} erstellt: ${this.money(report.totalCash)} Barzahlungseingänge.`,
+        `PDF für ${report.monthLabel} erstellt: ${this.money(report.totalCash)} bar, ${this.money(report.totalBank)} per Bank · ${this.money(report.totalReceived)} Gesamteinnahmen.`,
       );
     } catch (error) {
       if (!this.destroyed)
