@@ -39,6 +39,13 @@ export class InvoicesComponent {
   store = inject(AppStore);
   private changeDetector = inject(ChangeDetectorRef);
   personId = '';
+  /** Prüft die ausgewählte historische Person vor schreibenden Rechnungsaktionen. @returns Wahr bei einer logisch gelöschten Person. */
+  selectedPersonDeleted() {
+    return !!this.store.state().people.find(
+      /** Vergleicht die ausgewählte Personenkennung. @param person - Historisch erhaltener Personenstammsatz. @returns Wahr für die Auswahl. */
+      person => person.id === this.personId,
+    )?.deleted;
+  }
   month = new Date().toLocaleDateString('sv-SE', {timeZone:'Europe/Berlin'}).slice(0,7);
   profile: BillingProfile = {street:'',postalCode:'',city:'',country:'Deutschland',email:''};
   preview: InvoicePreview | null = null;

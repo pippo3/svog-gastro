@@ -70,6 +70,13 @@ import { MonthlyReceiptComponent } from './monthly-receipt.component';
   templateUrl: './admin.html',
 })
 export class AdminComponent implements OnDestroy {
+  /**
+   * Erhält Personenzeilen bei neu berechneten Kontowerten auch während eines Antippens.
+   * @param _index - Aktuelle Zeilenposition; für die stabile Identität nicht erforderlich.
+   * @param person - Person der Tabellenzeile mit unveränderlicher Kennung.
+   * @returns Stabile Personenkennung zur Wiederverwendung des bestehenden Buttons.
+   */
+  readonly personRowTrackBy = (_index: number, person: Person) => person.id;
   store = inject(AppStore);
   private changeDetector = inject(ChangeDetectorRef);
   readOnly = input(false);
@@ -1016,7 +1023,7 @@ export class AdminComponent implements OnDestroy {
          * @returns Wahr für einen passenden Eintrag.
          */
         (p) =>
-          p.name.toLocaleLowerCase('de').includes(this.query.toLocaleLowerCase('de')) &&
+          !p.deleted && p.name.toLocaleLowerCase('de').includes(this.query.toLocaleLowerCase('de')) &&
           (this.status === 'all' || (this.status === 'open' ? p.open > 0 : p.open === 0)),
       );
   }
@@ -1254,12 +1261,58 @@ export class AdminComponent implements OnDestroy {
       this.mutationBusy = false;
     }
   }
+  /** Prüft historische Personenbezüge für schreibgeschützte Löschkennzeichnungen. @param personId - Historische Personenkennung. @returns Wahr für eine logisch gelöschte Person. */
+  personDeleted(personId: string) {
+    return !!this.store.state().people.find(
+      /** Vergleicht den historischen Personenbezug. @param person - Personenstammsatz. @returns Wahr bei übereinstimmender Kennung. */
+      person => person.id === personId,
+    )?.deleted;
+  }
+  /** Liefert ausschließlich aktive Personen für neue Zahlungsvorgänge. @returns Nicht gelöschte Personenstammsätze. */
+  activePeople() {
+    return this.store.state().people.filter(
+      /** Prüft die logische Löschkennzeichnung. @param person - Personenstammsatz. @returns Wahr für aktive Personen. */
+      person => !person.deleted,
+    );
+  }
+  /**
+   * Öffnet die Bestätigung zur logischen Löschung einer ausgeglichenen Person.
+   * @param person - Mitglied oder Gast mit stabiler Kennung.
+   */
+  openDeletePerson(person: Person) {
+    if (this.readOnly() || person.deleted || this.mutationBusy) return;
+    this.selectedPerson = person;
+    this.commandKey = requestId();
+    this.error = '';
+    this.dialog = 'deletePerson';
+  }
+  /**
+   * Löscht die ausgewählte Person logisch und übernimmt den serverseitig bestätigten Zustand.
+   * @remarks Der Server prüft Saldo und sämtliche Forderungen erneut; Fehler bleiben im Dialog sichtbar.
+   */
+  async deletePerson() {
+    if (!this.selectedPerson || this.readOnly() || this.mutationBusy) return;
+    this.mutationBusy = true;
+    this.error = '';
+    try {
+      await this.store.mutate('/people/' + encodeURIComponent(this.selectedPerson.id), 'DELETE', {}, this.commandKey);
+      this.dialog = '';
+      this.selectedPerson = null;
+      this.notify('Person gelöscht. Die Buchungshistorie bleibt erhalten.');
+    } catch (error) {
+      this.error = (error as Error).message;
+    } finally {
+      this.mutationBusy = false;
+      this.changeDetector.markForCheck();
+    }
+  }
   /**
    * Öffnet einen zurückgesetzten Dialog zum Anlegen oder Bearbeiten einer Person.
    * @param kind - Gewünschte Personengruppe beziehungsweise Art des Exports.
    * @param person - Optional vorhandene Person; ohne Wert wird ein neuer Datensatz vorbereitet.
    */
   openPerson(kind: 'member' | 'guest', person?: Person) {
+    if (person?.deleted) return;
     if (this.readOnly()) return;
     this.commandKey = requestId();
     this.personRequest++;

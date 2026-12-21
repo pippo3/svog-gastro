@@ -1,6 +1,6 @@
 import { berlinDay } from './time.js';
 import { unpaidLines, type InvoiceClaim } from './invoices.js';
-export interface Person { id: string; first: string; last: string; kind: 'member' | 'guest'; memberNumber?: string; hasPin?: boolean; }
+export interface Person { id: string; first: string; last: string; kind: 'member' | 'guest'; memberNumber?: string; hasPin?: boolean; deleted?: boolean; }
 export interface Article { id: string; name: string; size: string; category: string; price: number; active: boolean; art: string; }
 export interface Line { articleId: string; name: string; size: string; price: number; quantity: number; category: string; }
 export interface Booking { id: string; personId: string; date: string; lines: Line[]; status: 'posted' | 'cancelled'; note: string; replaces?: string; reversalOf?: string; cancelledAt?: string; }
@@ -44,14 +44,14 @@ export function recordPayment(s: State, personId: string, amount: number, actor:
   if (method !== 'cash' && method !== 'bank') throw Error('Bitte eine gültige Zahlungsart auswählen.');
   const now=new Date(),today=now.toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
   if(receivedOn && (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)||!Number.isFinite(Date.parse(receivedOn))||new Date(receivedOn).toISOString().slice(0,10)!==receivedOn||receivedOn>today))throw Error('Bitte ein gültiges Eingangsdatum bis einschließlich heute auswählen.');
-  if (!s.people.some(p => p.id === personId)) throw Error('Person nicht gefunden.');
+  if (!s.people.some(p => p.id === personId && !p.deleted)) throw Error('Person nicht gefunden.');
   if (!cents(amount) || amount > account(s, personId).open) throw Error('Der Betrag muss größer als null sein und darf den offenen Betrag nicht übersteigen.');
   // Historic entries use noon UTC to keep the selected calendar day in Berlin, also during DST.
   const date=receivedOn&&receivedOn!==today?receivedOn+'T12:00:00.000Z':now.toISOString();
   s.payments.push({ id: crypto.randomUUID(), personId, amount, actor, method, date });
 }
 export function recordBooking(s: State, personId: string, cart: Record<string, number>) {
-  if (!s.people.some(p => p.id === personId)) throw Error('Bitte eine Person auswählen.');
+  if (!s.people.some(p => p.id === personId && !p.deleted)) throw Error('Bitte eine Person auswählen.');
   const lines: Line[] = Object.entries(cart).filter(([,q]) => q > 0).map(([id,quantity]) => {
     const a = s.articles.find(a => a.id === id);
     if (!a?.active || !Number.isInteger(quantity) || quantity > 99) throw Error('Ein Artikel ist nicht verfügbar oder die Menge ist ungültig.');
@@ -64,6 +64,7 @@ export function recordBooking(s: State, personId: string, cart: Record<string, n
 export function correctBooking(s: State, id: string, quantities: number[] | null, note: string, at=new Date()) {
  const original=s.bookings.find(b=>b.id===id);
  if(!original||original.status!=='posted'||original.cancelledAt||original.reversalOf)throw Error('Diese Buchung wurde bereits korrigiert oder storniert.');
+ if(s.people.find(p=>p.id===original.personId)?.deleted)throw Error('Für gelöschte Personen sind keine neuen Korrekturen möglich.');
  if(!note.trim())throw Error('Bitte einen Grund angeben.');
  if(quantities!==null&&(quantities.length!==original.lines.length||quantities.some(q=>!Number.isInteger(q)||q<0||q>99)))throw Error('Bitte alle Korrekturmengen zwischen 0 und 99 angeben.');
  const lines=quantities===null?[]:original.lines.map((line,i)=>({...line,quantity:quantities[i]})).filter(line=>line.quantity>0);

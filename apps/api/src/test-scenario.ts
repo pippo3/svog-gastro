@@ -12,7 +12,7 @@ export async function seedTestScenario(db: SQLite.Database, options: {issuer: In
   if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='test_scenarios'").get()) {
     if(db.prepare('SELECT 1 FROM test_scenarios LIMIT 1').get()) throw Error('Testszenario wurde bereits angelegt.');
   }
-  const state=repository(db).state(), people=state.people.slice(0,3), article=state.articles.find(a=>a.active && a.price>0);
+  const state=repository(db).state(), people=state.people.filter(/** Wählt nur aktive Stammsätze für neue synthetische Testfälle. @param p - Historischer Personenstammsatz. @returns Wahr für nicht gelöschte Personen. */ p=>!p.deleted).slice(0,3), article=state.articles.find(a=>a.active && a.price>0);
   if(people.length<3 || !article) throw Error('Mindestens drei vorhandene Personen und ein aktiver Artikel mit positivem Preis werden benötigt.');
   const now=options.now??new Date(), current=berlinDay(now.toISOString()).slice(0,7), [year,month]=current.split('-').map(Number);
   const months=[3,2,1].map(offset=>new Date(Date.UTC(year,month-1-offset,15)).toISOString().slice(0,7));

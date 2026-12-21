@@ -16,7 +16,7 @@ test('provision refuses missing test authorization, production paths and existin
 });test('new test provisioning copies masters and hashes only, seeds TEST ledger, preserves source',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'provision-full-'));try{
  const source=join(dir,'source.db'),src=openDatabase(source);
- for(let n=0;n<3;n++)src.prepare('INSERT INTO people VALUES(?,?,?,?,?,?)').run('p'+n,'Synthetic','Person'+n,'member','M'+n,'private-pin-hash');
+ for(let n=0;n<3;n++)src.prepare('INSERT INTO people(id,first,last,kind,member_number,pin_hash) VALUES(?,?,?,?,?,?)').run('p'+n,'Synthetic','Person'+n,'member','M'+n,'private-pin-hash');
  src.prepare('INSERT INTO articles VALUES(?,?,?,?,?,?,?)').run('a','Water','small','drink',150,1,'');
  src.prepare('INSERT INTO users VALUES(?,?,?,?,?)').run('u','board','Board','board','private-password-hash');
  src.prepare('INSERT INTO billing_profiles VALUES(?,?)').run('p0',JSON.stringify({street:'Private source 1',postalCode:'00000',city:'Test'}));

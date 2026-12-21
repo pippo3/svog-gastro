@@ -47,7 +47,7 @@ import { AppStore } from './app-store.service';
         <div class="header-time">
           <strong>{{ date() }}</strong><span>{{ time() }}</span>
         </div>
-        <button class="button admin-entry" (click)="openLogin()">
+        <button class="button admin-entry" (click)="openLogin()" [attr.aria-label]="store.mode()==='reports'?'Auswertungen öffnen':'Verwaltung'">
           <app-icon name="lock" /><span>{{
             store.mode() === 'reports' ? 'Auswertungen öffnen' : 'Verwaltung'
           }}</span>

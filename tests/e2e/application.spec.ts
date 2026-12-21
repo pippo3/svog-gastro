@@ -184,6 +184,12 @@ test(
       }
       await nav(page, 'Monatsbeleg');
       await expect(page.locator('.receipt-cash>strong')).toHaveText('2,00 €');
+      await expect(page.locator('.receipt-bank-total>strong')).toHaveText('1,00 €');
+      await expect(page.locator('.receipt-total>strong')).toHaveText('3,00 €');
+      const monthly = await (await f.api.get('/api/v1/reports/monthly?month=' + invoiceMonth)).json();
+      expect(monthly.totalCash).toBe(200);
+      expect(monthly.totalBank).toBe(100);
+      expect(monthly.totalReceived).toBe(300);
       await expect(page.locator('.receipt-bank .surface-heading>strong')).toHaveText('1,00 €');
       const downloading = page.waitForEvent('download');
       await page.getByTestId('receipt-export').click();
@@ -452,3 +458,98 @@ test(
     );
   },
 );
+
+// Normal press duration lets Angular process pointerdown before release; instant clicks miss the regression.
+for (const kind of ['member', 'guest'] as const) {
+  test(`${kind}: account and edit actions survive pointer interaction`, async ({ page }, info) => {
+    const f = await setup();
+    try {
+      const person = kind === 'member' ? f.person : (await f.post('/people', {
+        first: 'Gast', last: f.person.last, kind: 'guest', pin: '1234',
+      })).result;
+      await f.post('/bookings', { personId: person.id, items: [{ articleId: f.article.id, quantity: 2 }], expectedPrices: { [f.article.id]: 150 } });
+      await page.goto('/');
+      await login(page);
+      await nav(page, kind === 'member' ? 'Mitglieder' : 'Gäste');
+      await page.getByLabel('Personen suchen', { exact: true }).fill(person.last);
+      for (const [width, height] of [[1280, 800], [800, 1280]]) {
+        await page.setViewportSize({ width, height });
+        await page.getByRole('button', { name: 'Konto', exact: true }).click({ delay: 120 });
+        const accountDialog = page.getByRole('dialog', { name: 'Kontoaufstellung', exact: true });
+        await expect(accountDialog).toBeVisible();
+        await expect(accountDialog).toContainText(`${person.first} ${person.last}`);
+        await expect(accountDialog).toContainText('3,00');
+        await page.screenshot({ path: info.outputPath(`account-${width}.png`) });
+        await page.keyboard.press('Escape');
+        await expect(accountDialog).toHaveCount(0);
+        await page.getByRole('button', { name: `${person.first} ${person.last} bearbeiten`, exact: true }).click({ delay: 120 });
+        const editDialog = page.getByRole('dialog', { name: 'Person bearbeiten', exact: true });
+        await expect(editDialog).toBeVisible();
+        await expect(editDialog.getByLabel('Vorname', { exact: true })).toHaveValue(person.first);
+        await expect(editDialog.getByLabel('Nachname', { exact: true })).toHaveValue(person.last);
+        await page.screenshot({ path: info.outputPath(`edit-${width}.png`) });
+        await editDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click({ delay: 120 });
+      }
+      await page.getByRole('button', { name: `${person.first} ${person.last} bearbeiten`, exact: true }).click({ delay: 120 });
+      await page.getByLabel('Vorname', { exact: true }).fill('Geändert');
+      await page.getByRole('button', { name: 'Speichern', exact: true }).click({ delay: 120 });
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.reload();
+      await nav(page, kind === 'member' ? 'Mitglieder' : 'Gäste');
+      await page.getByLabel('Personen suchen', { exact: true }).fill(person.last);
+      await expect(page.getByRole('button', { name: `Geändert ${person.last} bearbeiten`, exact: true })).toBeVisible();
+      const state = (await (await f.api.get('/api/v1/admin/state')).json()).state;
+      expect(state.people.find((p: any) => p.id === person.id).first).toBe('Geändert');
+    } finally {
+      await f.api.dispose();
+    }
+  });
+}
+
+for (const kind of ['member', 'guest'] as const) {
+  test(`${kind}: settled person is removed from active selection while booking history remains`,
+    /** Prüft die logische Löschung mit echten Tablet-Klicks und erhaltenen historischen Personenbezügen. @param fixtures - Isolierte Browserseite. @param info - Testkontext für Screenshots. */
+    async ({ page }, info) => {
+      const f = await setup();
+      try {
+        const person = kind === 'member' ? f.person : (await f.post('/people', {
+          first: 'Gast', last: f.person.last, kind: 'guest', pin: '1234',
+        })).result;
+        await f.post('/bookings', { personId: person.id, items: [{ articleId: f.article.id, quantity: 2 }], expectedPrices: { [f.article.id]: 150 } });
+        await page.setViewportSize(kind === 'member' ? { width: 1280, height: 800 } : { width: 800, height: 1280 });
+        await page.goto('/');
+        await login(page);
+        await nav(page, kind === 'member' ? 'Mitglieder' : 'Gäste');
+        await page.getByLabel('Personen suchen', { exact: true }).fill(person.last);
+        const remove = page.getByRole('button', { name: `${person.first} ${person.last} löschen`, exact: true });
+        await expect(remove).toBeDisabled();
+        await f.post('/payments', { personId: person.id, amount: 300, method: 'cash', receivedOn: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) });
+        await page.reload();
+        await nav(page, kind === 'member' ? 'Mitglieder' : 'Gäste');
+        await page.getByLabel('Personen suchen', { exact: true }).fill(person.last);
+        await expect(remove).toBeEnabled();
+        await remove.click({ delay: 120 });
+        const dialog = page.getByRole('dialog', { name: 'Person löschen', exact: true });
+        await expect(dialog).toContainText(`${person.first} ${person.last}`);
+        await expect(dialog).toContainText('Buchungen, Zahlungen und Rechnungen bleiben');
+        await page.screenshot({ path: info.outputPath(`delete-${kind}.png`) });
+        await dialog.getByRole('button', { name: 'Person löschen', exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(remove).toHaveCount(0);
+        await page.reload();
+        await nav(page, kind === 'member' ? 'Mitglieder' : 'Gäste');
+        await page.getByLabel('Personen suchen', { exact: true }).fill(person.last);
+        await expect(remove).toHaveCount(0);
+        await nav(page, 'Buchungen');
+        await page.getByLabel('Buchungen suchen', { exact: true }).fill(person.last);
+        await expect(page.locator('tbody')).toContainText(`${person.first} ${person.last}`);
+        await page.screenshot({ path: info.outputPath(`history-${kind}.png`) });
+        const state = (await (await f.api.get('/api/v1/admin/state')).json()).state;
+        expect(state.people.find((p: any) => p.id === person.id).deleted).toBe(true);
+        expect(state.bookings.filter((b: any) => b.personId === person.id)).toHaveLength(1);
+        // A fresh unauthenticated browser confirms removal from self-service selection.
+        await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
+        await expect(page.locator(`[data-person="${person.id}"]`)).toHaveCount(0);
+      } finally { await f.api.dispose(); }
+    });
+}

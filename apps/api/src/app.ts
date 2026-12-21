@@ -318,6 +318,16 @@ export function createApplication(config: ApplicationConfig) {
         fail(403, 'CSRF', 'Die Sitzung bitte erneut öffnen.');
       return { s: s!, u: u! };
     };
+  /**
+   * Verhindert neue Vorgänge für gelöschte Personen auch bei veralteten Browseransichten.
+   * @param personId - Stabile Personenkennung des angeforderten Vorgangs.
+   * @throws ApiError Bei unbekannter oder logisch gelöschter Person.
+   */
+  const assertActivePerson = (personId: string) => {
+    const person = database.prepare('SELECT deleted FROM people WHERE id=?').get(personId) as { deleted: number } | undefined;
+    if (!person) fail(404, 'NOT_FOUND', 'Person nicht gefunden.');
+    if (person!.deleted) fail(409, 'PERSON_DELETED', 'Diese Person wurde gelöscht. Neue Vorgänge sind nicht möglich.');
+  };
   const publicState =
     /**
      * Erstellt die öffentliche Auswahl ohne Mitgliedsnummern und Kontodaten.
@@ -326,7 +336,10 @@ export function createApplication(config: ApplicationConfig) {
     (): State => {
       const state = repo.state();
       return {
-        people: state.people.map(
+        people: state.people.filter(
+          /** Wählt ausschließlich aktive Personen für die öffentliche Auswahl. @param person - Personenstammsatz. @returns Wahr, wenn die Person nicht gelöscht wurde. */
+          person => !person.deleted,
+        ).map(
           /**
            * Entfernt die Mitgliedsnummer aus einer öffentlichen Person.
            * @param entry - Personenstammsatz; die Mitgliedsnummer wird für die öffentliche Auswahl entfernt.
@@ -611,7 +624,7 @@ export function createApplication(config: ApplicationConfig) {
      * @returns Registrierte Express-Routeninstanz.
      */
     (
-      method: 'get' | 'post' | 'patch',
+      method: 'get' | 'post' | 'patch' | 'delete',
       path: string,
       fn: (req: Request, res: Response) => unknown,
     ) =>
@@ -893,7 +906,7 @@ export function createApplication(config: ApplicationConfig) {
         keys = loginKeys(req, 'account:' + input.personId);
       limits(keys);
       const row = database
-        .prepare('SELECT pin_hash FROM people WHERE id=?')
+        .prepare('SELECT pin_hash FROM people WHERE id=? AND deleted=0')
         .get(input.personId) as any;
       if (!checkSecret(input.pin, row?.pin_hash)) {
         failed(keys);
@@ -963,7 +976,7 @@ export function createApplication(config: ApplicationConfig) {
         input = z.object({ oldPin: pin, newPin: pin }).strict().parse(req.body),
         keys = loginKeys(req, 'account:' + s.subject);
       limits(keys);
-      const row = database.prepare('SELECT pin_hash FROM people WHERE id=?').get(s.subject) as any;
+      const row = database.prepare('SELECT pin_hash FROM people WHERE id=? AND deleted=0').get(s.subject) as any;
       if (!checkSecret(input.oldPin, row?.pin_hash)) {
         failed(keys);
         fail(401, 'INVALID_LOGIN', 'PIN ist nicht gültig.');
@@ -1000,11 +1013,12 @@ export function createApplication(config: ApplicationConfig) {
      * @throws ApiError Bei fehlender Mitgliedsnummer, Dublette oder fehlendem gültigem Gast-PIN.
      */
     (input: z.infer<typeof personInput>, existing?: Person) => {
+      if (existing?.deleted) fail(409, 'PERSON_DELETED', 'Gelöschte Personen können nicht bearbeitet werden.');
       let memberNumber = input.memberNumber ? normalizeMemberNumber(input.memberNumber) : undefined;
       if (input.kind === 'member' && !memberNumber)
         fail(400, 'MEMBER_NUMBER', 'Eine Mitgliedsnummer ist erforderlich.');
       const existingHash = existing
-        ? (database.prepare('SELECT pin_hash FROM people WHERE id=?').get(existing.id) as any)
+        ? (database.prepare('SELECT pin_hash FROM people WHERE id=? AND deleted=0').get(existing.id) as any)
             .pin_hash
         : null;
       let pinHash = existingHash;
@@ -1023,7 +1037,7 @@ export function createApplication(config: ApplicationConfig) {
       };
       database
         .prepare(
-          'INSERT INTO people VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET first=excluded.first,last=excluded.last,kind=excluded.kind,member_number=excluded.member_number,pin_hash=excluded.pin_hash',
+          'INSERT INTO people(id,first,last,kind,member_number,pin_hash) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET first=excluded.first,last=excluded.last,kind=excluded.kind,member_number=excluded.member_number,pin_hash=excluded.pin_hash',
         )
         .run(person.id, person.first, person.last, person.kind, memberNumber ?? null, pinHash);
       if (existing && pinHash !== existingHash)
@@ -1088,6 +1102,7 @@ export function createApplication(config: ApplicationConfig) {
          */
         () => {
           financialClock();
+          assertActivePerson(input.personId);
           const state = repo.state(),
             cart: Record<string, number> = {};
           for (const item of input.items) {
@@ -1204,6 +1219,46 @@ export function createApplication(config: ApplicationConfig) {
         .immediate();
     },
   );
+  route(
+    'delete',
+    '/people/:id',
+    /**
+     * Markiert eine vollständig ausgeglichene Person als gelöscht und erhält ihre Historie.
+     * @param req - Autorisierte Verwaltungsanfrage mit CSRF-Token und Vorgangskennung.
+     * @returns Gelöschte Person und vollständiger Verwaltungszustand einschließlich historischer Personenbezüge.
+     * @throws ApiError Bei fehlender Berechtigung, offenem Saldo oder unbezahlter Rechnungsforderung.
+     * @remarks Prüfung, Kennzeichnung, Sitzungsentzug, Audit und Wiederholungsnachweis sind atomar.
+     */
+    (req) => {
+      const { u } = admin(req);
+      const personId = id.parse(req.params.id);
+      z.object({}).strict().parse(req.body ?? {});
+      return mutate(req, 'person.delete:' + personId,
+        /** Prüft die aktuellen Forderungen und setzt das Löschflag innerhalb einer unmittelbaren Transaktion. @returns Bestätigte Löschung mit aktualisiertem Zustand. @throws ApiError Bei unbekannter oder nicht ausgeglichener Person. */
+        () => {
+          const state = repo.state();
+          const person = state.people.find(
+            /** Vergleicht die stabile Personenkennung. @param entry - Historisch erhaltener Personenstammsatz. @returns Wahr bei passender Kennung. */
+            entry => entry.id === personId,
+          );
+          if (!person) fail(404, 'NOT_FOUND', 'Person nicht gefunden.');
+          if (!person!.deleted) {
+            if (account(state, personId).open !== 0) {
+              fail(409, 'ACCOUNT_NOT_SETTLED', 'Das Konto muss vollständig ausgeglichen sein. Bitte zuerst alle Forderungen und Zahlungen verbuchen.');
+            }
+            if (invoices.list(personId).some(
+              /** Prüft sämtliche noch wirksamen Rechnungsforderungen. @param invoice - Rechnung mit aktuellem Zahlungssaldo. @returns Wahr bei unbezahlter Forderung. */
+              invoice => invoice.status !== 'cancelled' && invoice.open !== 0,
+            )) fail(409, 'INVOICES_NOT_SETTLED', 'Bitte zuerst alle offenen Rechnungsforderungen ausgleichen.');
+            database.prepare('UPDATE people SET deleted=1 WHERE id=?').run(personId);
+            database.prepare('DELETE FROM sessions WHERE kind=? AND subject=?').run('account', personId);
+            audit(u.id, 'person.deleted', personId, 'Konto ausgeglichen und sämtliche Forderungen bezahlt.');
+          }
+          return { result: { ...person!, deleted: true }, state: repo.state() };
+        },
+      );
+    },
+  );
   const articleSave =
     /**
      * Prüft die Verwaltungsrolle und speichert Artikelstammdaten in einer unmittelbaren Transaktion.
@@ -1314,6 +1369,7 @@ export function createApplication(config: ApplicationConfig) {
          */
         () => {
           financialClock();
+          assertActivePerson(input.personId);
           const state = repo.state();
           if(input.invoiceId){const invoice=invoices.detail(input.invoiceId);if(invoice.personId!==input.personId||invoice.status==='cancelled'||input.amount>invoice.open)fail(409,'INVOICE_PAYMENT','Person und Betrag müssen zur offenen Rechnung passen.');}
           recordPayment(
@@ -1382,6 +1438,7 @@ export function createApplication(config: ApplicationConfig) {
               'NOT_EFFECTIVE',
               'Die Zahlung ist nicht wirksam oder wurde bereits aufgehoben.',
             );
+          assertActivePerson(payment!.personId);
           invoices.assertPaymentCanReverse(String(req.params.id));
           database
             .prepare('INSERT INTO reversals VALUES(?,?,?,?,?)')
@@ -1424,7 +1481,6 @@ export function createApplication(config: ApplicationConfig) {
          */
         () => {
           financialClock();
-          invoices.assertBookingCanCorrect(String(req.params.id));
           const state = repo.state(),
             old = state.bookings.find(
               /**
@@ -1435,6 +1491,8 @@ export function createApplication(config: ApplicationConfig) {
               (b) => b.id === req.params.id,
             );
           if (!old) fail(404, 'NOT_FOUND', 'Buchung nicht gefunden.');
+          assertActivePerson(old!.personId);
+          invoices.assertBookingCanCorrect(String(req.params.id));
           if (input.quantities && input.quantities.length !== old!.lines.length)
             fail(400, 'QUANTITIES', 'Bitte alle Positionsmengen angeben.');
           const { reversal, replacement: result } = correctBooking(

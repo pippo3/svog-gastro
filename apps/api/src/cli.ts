@@ -96,10 +96,11 @@ function verifyDatabase(path: string) {
       version: string;
     }[];
     if (
-      versions.length !== 3 ||
+      versions.length !== 4 ||
       versions[0].version !== '0001_initial.sql' ||
       versions[1].version !== '0002_signed_corrections.sql' ||
-      versions[2].version !== '0003_member_invoices.sql'
+      versions[2].version !== '0003_member_invoices.sql' ||
+      versions[3].version !== '0004_person_soft_delete.sql'
     )
       throw Error('Schema passt nicht zum Release.');
   } finally {
@@ -313,7 +314,7 @@ async function main() {
           format: 2,
           reportsIncluded: true,
           release: process.env.SVOG_RELEASE ?? 'development',
-          schemaVersion: '0003_member_invoices.sql',
+          schemaVersion: '0004_person_soft_delete.sql',
           createdAt: new Date().toISOString(),
         },
         null,
@@ -351,7 +352,7 @@ async function main() {
     if (
       metadata.format !== 2 ||
       metadata.reportsIncluded !== true ||
-      metadata.schemaVersion !== '0003_member_invoices.sql' ||
+      metadata.schemaVersion !== '0004_person_soft_delete.sql' ||
       (process.env.SVOG_RELEASE &&
         metadata.release !== process.env.SVOG_RELEASE)
     )

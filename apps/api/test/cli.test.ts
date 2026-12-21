@@ -54,7 +54,8 @@ function fixture(withReports = true, withArchive = false) {
     password: 'long-test-password',
   });
   if (withArchive) {
-    instance.database.prepare("INSERT INTO people VALUES('invoice-person','Test','Person','member','TEST-1',NULL)").run();
+    instance.database.prepare("INSERT INTO people(id,first,last,kind,member_number,pin_hash) VALUES('invoice-person','Test','Person','member','TEST-1',NULL)").run();
+    instance.database.prepare("UPDATE people SET deleted=1 WHERE id='invoice-person'").run();
   instance.database.prepare('INSERT INTO invoices(id,number,person_id,month,issued_at,due_on,total,snapshot,pdf,create_key,request) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run('archive-invoice','G2026120001','invoice-person','2026-11','2026-12-19T12:00:00Z','2027-01-02',100,'{"immutable":"synthetic snapshot"}',Buffer.from([37,80,68,70,0,255,10]),'synthetic-backup-invoice-key','{}');
   }
   instance.close();
@@ -125,7 +126,7 @@ test(
       );
       assert.equal(metadata.release, 'a'.repeat(40));
       assert.equal(metadata.format, 2);
-      assert.equal(metadata.schemaVersion, '0003_member_invoices.sql');
+      assert.equal(metadata.schemaVersion, '0004_person_soft_delete.sql');
       assert.equal(metadata.reportsIncluded, true);
       assert.notEqual(f.run(['restore', '--backup', f.backup]).status, 0);
       writeFileSync(join(f.uploads, 'image.txt'), 'changed');
@@ -174,6 +175,7 @@ test(
       );
       assert.equal(existsSync(join(f.reports, 'stale-extra.json')), false);
       const checked = createApplication({ database: f.db });
+      assert.equal((checked.database.prepare("SELECT deleted FROM people WHERE id='invoice-person'").get() as any).deleted, 1);
       assert.equal(
         (checked.database.prepare('SELECT count(*) n FROM users').get() as any)
           .n,
@@ -312,7 +314,7 @@ async () => {
       assert.equal(f.run(['restore', '--backup', f.backup], stopped).status, 0);
       const instance = createApplication({ database: f.db });
       instance.database
-        .prepare('INSERT INTO people VALUES(?,?,?,?,?,?)')
+        .prepare('INSERT INTO people(id,first,last,kind,member_number,pin_hash) VALUES(?,?,?,?,?,?)')
         .run('local-person', 'Actual', 'Member', 'member', '12345678', null);
       instance.close();
       const receiver = createReportSnapshot(empty, {

@@ -1,4 +1,4 @@
-﻿import {test} from 'node:test';
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {openDatabase,repository} from '../src/db/database.js';
 import {seedTestScenario} from '../src/test-scenario.js';
@@ -8,7 +8,7 @@ const issuer={name:'Testverein',street:'Testweg 1',postalCode:'00000',city:'Test
 test('test scenario retains three completed months, invoice archive and distinct balances',async()=>{
  const db=openDatabase(':memory:');
  try {
-  for(let i=1;i<=3;i++) db.prepare('INSERT INTO people VALUES(?,?,?,?,?,?)').run('p'+i,'Test',String(i),'member',null,null);
+  for(let i=1;i<=3;i++) db.prepare('INSERT INTO people(id,first,last,kind,member_number,pin_hash) VALUES(?,?,?,?,?,?)').run('p'+i,'Test',String(i),'member',null,null);
   db.prepare("INSERT INTO articles VALUES('a','Testartikel','','Test',100,1,'')").run();
   await assert.rejects(seedTestScenario(db,{issuer,testEnvironment:false}));
   assert.equal(repository(db).state().bookings.length,0);

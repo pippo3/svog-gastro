@@ -126,7 +126,7 @@ export class KioskComponent implements OnDestroy {
          * @returns Wahr für einen passenden Eintrag.
          */
         (p) =>
-          (this.kind === 'all' || p.kind === this.kind) &&
+          !p.deleted && (this.kind === 'all' || p.kind === this.kind) &&
           fullName(p).toLocaleLowerCase('de').includes(this.query.toLocaleLowerCase('de')),
       )
       .sort(

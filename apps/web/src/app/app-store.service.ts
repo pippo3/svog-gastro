@@ -337,7 +337,10 @@ export class AppStore implements OnDestroy {
          * @returns Öffentlicher Zustand ohne Buchungen, Zahlungen und Mitgliedsnummern.
          */
         (s) => ({
-          people: s.people.map(
+          people: s.people.filter(
+            /** Entfernt gelöschte Personen aus der öffentlichen Auswahl nach dem Sperren. @param person - Personenstammsatz. @returns Wahr für aktive Personen. */
+            person => !person.deleted,
+          ).map(
             /**
              * Begrenzt die Person auf öffentlich benötigte Auswahl- und PIN-Statusfelder.
              * @param p - Person, Zahlung oder zahlende Person des aktuellen Verarbeitungsschritts; Beträge in Cent.
