@@ -491,3 +491,7 @@ Dokumentiere abschließend
 - Noch simulierte Funktionen
 
 Beginne nach der Analyse direkt mit der Umsetzung.
+
+### Anwendungslogo und Dokumentlogo · 23.12.2026
+
+Die Anwendungsoberfläche verwendet die unveränderte lokale Datei `apps/web/public/assets/platzpause-logo-v1.png` für Selbstbedienung, Anmeldung und Verwaltung. Die breite Wortmarke wird proportional angezeigt und erhält in der dunkelblauen Sidebar einen hellen Hintergrund. Bei eingeklappter oder schmaler Sidebar erscheint das vollständige Logo stattdessen in der hellen Kopfzeile. Für Belegvorschauen und sämtliche generierten PDFs bleibt das ursprüngliche Vereinslogo unter `assets/vereinslogo.png` erhalten; Rechnungen verwenden weiterhin das getrennte Backend-Asset. Das Anwendungslogo ersetzt keine Dokumentressource und benötigt keine externe Verbindung.

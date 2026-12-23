@@ -40,9 +40,7 @@ import { AppStore } from './app-store.service';
     } @else if (mode() === 'kiosk') {
       <header class="kiosk-header">
         <a class="club-brand" href="/" aria-label="Zur Personenauswahl"
-          ><img src="assets/vereinslogo.png" alt="Vereinswappen SV OG Kaufungen 1951 e.V." /><span
-            ><strong>SV OG Kaufungen</strong><small>Getränke & Speisen</small></span
-          ></a
+          ><img src="assets/platzpause-logo-v1.png" alt="PlatzPause · SV OG Kaufungen" /></a
         >
         <div class="header-time">
           <strong>{{ date() }}</strong><span>{{ time() }}</span>
@@ -97,7 +95,7 @@ import { AppStore } from './app-store.service';
       [style]="{ width: '480px' }"
       [breakpoints]="{ '600px': '94vw' }"
       [draggable]="false"
-      ><div class="login-logo"><img src="assets/vereinslogo.png" alt="Vereinslogo" /></div>
+      ><div class="login-logo"><img src="assets/platzpause-logo-v1.png" alt="PlatzPause · SV OG Kaufungen" /></div>
       <p>Mit deinem persönlichen Verwaltungskonto anmelden.</p>
       <form (ngSubmit)="login()">
         <label for="username">Benutzername</label
