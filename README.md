@@ -2,6 +2,8 @@
 
 Digitale Getränke- und Speisenverwaltung für den SV OG Kaufungen 1951 e.V.
 
+**Version 1.1.0** · [Änderungen und Prüfumfang](docs/RELEASE-1.1.0.md) · [UI/UX-Audit](docs/UI-UX-AUDIT-2026-12-30.md)
+
 **Release-Kandidat:** Anwendung mit serverseitiger Datenhaltung, geschützten Konten und Betriebswerkzeugen umgesetzt. Lokale Abnahme: [Prüfprotokoll](docs/RELEASE-CHECKS.md). Die Hardwareabnahme und Einrichtung am Raspberry stehen noch aus; die vorhandene kritische SMART-Warnung wird nur aufgrund der ausdrücklichen, laufwerksgebundenen Betreiberfreigabe vom 13.12.2026 zugelassen.
 
 ## Struktur
