@@ -318,12 +318,13 @@ export function createApplication(config: ApplicationConfig) {
         fail(403, 'CSRF', 'Die Sitzung bitte erneut öffnen.');
       return { s: s!, u: u! };
     };
+  const assertActivePerson =
   /**
    * Verhindert neue Vorgänge für gelöschte Personen auch bei veralteten Browseransichten.
    * @param personId - Stabile Personenkennung des angeforderten Vorgangs.
    * @throws ApiError Bei unbekannter oder logisch gelöschter Person.
    */
-  const assertActivePerson = (personId: string) => {
+  (personId: string) => {
     const person = database.prepare('SELECT deleted FROM people WHERE id=?').get(personId) as { deleted: number } | undefined;
     if (!person) fail(404, 'NOT_FOUND', 'Person nicht gefunden.');
     if (person!.deleted) fail(409, 'PERSON_DELETED', 'Diese Person wurde gelöscht. Neue Vorgänge sind nicht möglich.');

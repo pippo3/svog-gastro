@@ -70,13 +70,14 @@ import { MonthlyReceiptComponent } from './monthly-receipt.component';
   templateUrl: './admin.html',
 })
 export class AdminComponent implements OnDestroy {
+  readonly personRowTrackBy =
   /**
    * Erhält Personenzeilen bei neu berechneten Kontowerten auch während eines Antippens.
    * @param _index - Aktuelle Zeilenposition; für die stabile Identität nicht erforderlich.
    * @param person - Person der Tabellenzeile mit unveränderlicher Kennung.
    * @returns Stabile Personenkennung zur Wiederverwendung des bestehenden Buttons.
    */
-  readonly personRowTrackBy = (_index: number, person: Person) => person.id;
+  (_index: number, person: Person) => person.id;
   store = inject(AppStore);
   private changeDetector = inject(ChangeDetectorRef);
   readOnly = input(false);
@@ -93,6 +94,15 @@ export class AdminComponent implements OnDestroy {
   private personRequest = 0;
   page = signal('dashboard');
   collapsed = false;
+  menuOpen = false;
+  filtersOpen = false;
+
+  /** Schließt die schmale Navigation und hält den Tastaturfokus sichtbar. */
+  closeMenu() {
+    if (!this.menuOpen) return;
+    this.menuOpen = false;
+    document.getElementById('admin-menu-toggle')?.focus();
+  }
   query = '';
   status = 'all';
   period = signal<PeriodPreset>('month');
@@ -298,6 +308,7 @@ export class AdminComponent implements OnDestroy {
    * @param id - Stabile Kennung der betroffenen Person, des Artikels oder des Navigationsziels.
    */
   go(id: string) {
+    this.closeMenu();
     this.page.set(id);
     this.query = '';
     this.status = 'all';
@@ -319,7 +330,10 @@ export class AdminComponent implements OnDestroy {
    */
   setPeriod(preset: PeriodPreset) {
     this.period.set(preset);
-    if (preset === 'custom') return;
+    if (preset === 'custom') {
+      this.filtersOpen = true;
+      return;
+    }
     const r = presetRange(preset);
     this.startDate = r.start;
     this.endDate = r.end;
@@ -375,6 +389,7 @@ export class AdminComponent implements OnDestroy {
         return;
       }
     }
+    this.filtersOpen = false;
     this.range.set(r);
     this.comparison.set(compare);
     if (compare) {

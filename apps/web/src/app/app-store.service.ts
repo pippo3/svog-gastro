@@ -80,6 +80,7 @@ export class AppStore implements OnDestroy {
   readonly mode = signal<'local' | 'reports'>('local');
   readonly accountPerson = signal<string | null>(null);
   readonly accountExpires = signal(0);
+  readonly initialized = signal(false);
   readonly loading = signal(true);
   readonly connectionError = signal('');
   readonly snapshotAt = signal('');
@@ -197,6 +198,7 @@ export class AppStore implements OnDestroy {
         'public',
       );
       if (revision !== this.revision) return;
+      this.initialized.set(true);
       this.state.set(data.state);
       this.admin.set(data.admin);
       this.adminCsrf = data.csrfToken || '';
@@ -214,7 +216,7 @@ export class AppStore implements OnDestroy {
    * @remarks Veraltete Antworten werden verworfen. request erfasst Verbindungsfehler und ungültige Sitzungen.
    */
   async refresh() {
-    if (this.refreshing || this.loading() || this.logoutPending()) return;
+    if (!this.initialized() || this.refreshing || this.loading() || this.logoutPending()) return;
     this.refreshing = true;
     const revision = this.revision;
     try {

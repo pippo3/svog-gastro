@@ -110,6 +110,76 @@ async function pin(page: Page, value: string) {
     .click();
 }
 
+test('Startfehler ist keine leere Suche und lässt sich erneut laden',
+  /** Prüft die Wiederverbindung nach Startabbruch. @param fixtures - Testseite. */
+  async ({ page }) => {
+  await page.route('**/api/v1/bootstrap',
+    /** Simuliert einen Netzfehler. @param route - Startabruf. @returns Abbruch. */
+    route => route.abort());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Vereinsserver nicht erreichbar' })).toBeVisible();
+  await expect(page.getByTestId('new-guest')).toHaveCount(0);
+  await page.unrouteAll();
+  await page.getByRole('button', { name: 'Erneut verbinden' }).click();
+  await expect(page.getByLabel('Person suchen', { exact: true })).toBeVisible();
+});
+
+test('Mobile Konten, Zeitfilter und Fokus nach PIN-Abbruch',
+  /** Prüft die mobile Bedienung. @param fixtures - Testseite. @param info - Testausgabe. */
+  async ({ page }, info) => {
+  const f = await setup();
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const search = page.getByLabel('Person suchen', { exact: true });
+    await search.fill(f.person.last);
+    await expect(page.locator('.list-caption span').first()).toHaveText('1 Person');
+    await search.fill('keine-treffer-xyz');
+    await page.getByRole('button', { name: 'Suche zurücksetzen' }).click();
+    await expect(search).toHaveValue('');
+    await choose(page, f.person.id);
+    await page.locator(`[data-article="${f.article.id}"]`).click();
+    await page.getByTestId('book-now').click();
+    await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+    await page.getByTestId('public-account-mode').click();
+    await choose(page, f.person.id);
+    await expect(page.locator('#account-pin')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator(`[data-person="${f.person.id}"]`)).toBeFocused();
+    await login(page);
+    await expect(page.locator('#range-start')).toBeHidden();
+    await page.getByRole('button', { name: 'Filter ändern' }).click();
+    await page.locator('#range-start').fill('2099-01-01');
+    await page.getByTestId('apply-range').click();
+    await expect(page.locator('.range-panel [role=alert]')).toBeVisible();
+    const menu = page.getByRole('button', { name: 'Menü', exact: true });
+    await menu.press('Enter');
+    await page.locator('.admin-sidebar nav button').first().press('Escape');
+    await expect(menu).toBeFocused();
+    await menu.press('Enter');
+    await nav(page, 'Mitgliederkonten');
+    await page.getByLabel('Konto suchen').fill(f.person.last);
+    await expect(page.locator('.account-list [data-label="Offen"]')).toHaveText('1,50 €');
+    const payment = page.getByRole('button', { name: 'Zahlung erfassen' });
+    for (const [width, height] of [[390,844],[800,1280],[1024,768],[1280,800],[1920,1080]]) {
+      await page.setViewportSize({ width, height });
+      await expect(payment).toBeEnabled();
+      await page.screenshot({ path: info.outputPath(`accounts-${width}.png`) });
+      await expect.poll(
+        /** Misst die rechte Aktionskante. @returns Position in Pixeln. */
+        () => payment.evaluate(
+          /** Bestimmt die Kante des Zahlungsbuttons. @param el - Schaltfläche. @returns Rechte Kante. */
+          el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(
+        /** Liest die Dokumentbreite. @returns Breite in Pixeln. */
+        () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await payment.press('Enter');
+    await expect(page.getByRole('dialog')).toContainText(f.person.last);
+  } finally { await f.api.dispose(); }
+});
+
 test(
   'ordinary HTTP: booking, PIN account, cash/bank receipt and tablet layout',
   /**
@@ -222,6 +292,7 @@ test(
           .toBe(true);
         await page.screenshot({ path: info.outputPath(`receipt-${width}.png`) });
       }
+      await page.getByRole('button', { name: 'Menü', exact: true }).click();
       await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Wer bist du?', exact: true })).toBeVisible();
       const after = await page.evaluate(
@@ -461,7 +532,9 @@ test(
 
 // Normal press duration lets Angular process pointerdown before release; instant clicks miss the regression.
 for (const kind of ['member', 'guest'] as const) {
-  test(`${kind}: account and edit actions survive pointer interaction`, async ({ page }, info) => {
+  test(`${kind}: account and edit actions survive pointer interaction`,
+    /** Prüft Zeigeraktionen. @param fixtures - Testseite. @param info - Testausgabe. */
+    async ({ page }, info) => {
     const f = await setup();
     try {
       const person = kind === 'member' ? f.person : (await f.post('/people', {
@@ -499,7 +572,7 @@ for (const kind of ['member', 'guest'] as const) {
       await page.getByLabel('Personen suchen', { exact: true }).fill(person.last);
       await expect(page.getByRole('button', { name: `Geändert ${person.last} bearbeiten`, exact: true })).toBeVisible();
       const state = (await (await f.api.get('/api/v1/admin/state')).json()).state;
-      expect(state.people.find((p: any) => p.id === person.id).first).toBe('Geändert');
+      expect(state.people.find(/** Sucht die Testperson. @param p - Person. @returns Treffer. */ (p: any) => p.id === person.id).first).toBe('Geändert');
     } finally {
       await f.api.dispose();
     }
@@ -545,8 +618,8 @@ for (const kind of ['member', 'guest'] as const) {
         await expect(page.locator('tbody')).toContainText(`${person.first} ${person.last}`);
         await page.screenshot({ path: info.outputPath(`history-${kind}.png`) });
         const state = (await (await f.api.get('/api/v1/admin/state')).json()).state;
-        expect(state.people.find((p: any) => p.id === person.id).deleted).toBe(true);
-        expect(state.bookings.filter((b: any) => b.personId === person.id)).toHaveLength(1);
+        expect(state.people.find(/** Sucht die Testperson. @param p - Person. @returns Treffer. */ (p: any) => p.id === person.id).deleted).toBe(true);
+        expect(state.bookings.filter(/** Prüft die Zuordnung. @param b - Buchung. @returns Treffer. */ (b: any) => b.personId === person.id)).toHaveLength(1);
         // A fresh unauthenticated browser confirms removal from self-service selection.
         await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
         await expect(page.locator(`[data-person="${person.id}"]`)).toHaveCount(0);

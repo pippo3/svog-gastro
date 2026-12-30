@@ -36,3 +36,64 @@ font-family:var(--font-body);color:var(--color-text);background:var(--color-back
 .sidebar-collapsed .admin-compact-logo{display:block;width:144px;height:48px;object-fit:contain}
 @media(max-width:1100px){.sidebar-brand{display:none}.admin-location-name{display:none}.admin-compact-logo{display:block;width:144px;height:48px;object-fit:contain}}
 @media(max-width:600px){.admin-topbar .admin-compact-logo{width:112px;height:40px}.admin-topbar>span>app-icon,.admin-topbar>span>b{display:none}}
+/* Connection feedback stays in flow and never covers a booking action. */
+.connection-notice {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  gap:12px; padding:16px; background:var(--color-warning-soft); color:var(--color-warning);
+}
+.button.mobile-menu, .button.mobile-filter { display:none }
+.admin-sidebar .sidebar-collapse { min-width:44px; min-height:44px }
+@media (max-width:1100px) {
+  .admin-sidebar .sidebar-collapse { display:none }
+}
+@media (max-width:760px) {
+  .admin-shell, .admin-shell.sidebar-collapsed { display:block }
+  .button.mobile-menu {
+    display:flex; width:100%; min-height:48px; border-radius:0;
+    justify-content:flex-start; padding-inline:20px;
+  }
+  .admin-shell .admin-sidebar { display:none }
+  .admin-shell .admin-sidebar.menu-open {
+    display:flex; height:auto; position:static; padding:12px 16px;
+  }
+  .admin-shell .admin-sidebar.menu-open button span { display:inline }
+  .admin-shell .admin-sidebar.menu-open button { justify-content:flex-start }
+  .menu-open .sidebar-bottom { padding-top:12px }
+  .button.mobile-filter { display:flex; width:100%; min-height:44px }
+  #date-options:not(.filters-open) { display:none }
+  #date-options.filters-open { margin-top:16px }
+}
+@media (max-width:1100px) {
+  .responsive-list .p-datatable-table {
+    display:block; min-width:0 !important; width:100%;
+  }
+  .responsive-list .p-datatable-thead tr {
+    display:flex; flex-wrap:wrap; gap:4px;
+  }
+  .responsive-list .p-datatable-thead th:not([psortablecolumn]) {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0;
+  }
+  .responsive-list .p-datatable-thead th[psortablecolumn] {
+    display:flex; align-items:center; min-height:44px; padding:8px;
+  }
+  .responsive-list .p-datatable-thead, .responsive-list .p-datatable-tbody { display:block }
+  .responsive-list .p-datatable-tbody tr {
+    display:grid; grid-template-columns:minmax(0,1fr); padding:12px;
+    border-bottom:1px solid var(--color-border);
+  }
+  .responsive-list .p-datatable-tbody tr td[data-label] {
+    display:block; padding:6px; border:0; white-space:normal; overflow-wrap:anywhere;
+  }
+  .responsive-list td[data-label]::before {
+    content:attr(data-label); display:block; margin-bottom:3px;
+    font-size:12px; color:var(--color-text-secondary);
+  }
+  .responsive-list .row-actions { flex-wrap:wrap }
+  .account-list td:first-child { order:-3 }
+  .account-list .money-strong { order:-2 }
+  .account-list td:last-child { order:-1 }
+  @media (min-width:600px) {
+    .responsive-list .p-datatable-tbody tr { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .responsive-list td:has(.row-actions), .responsive-list .empty-table { grid-column:1/-1 }
+  }
+}

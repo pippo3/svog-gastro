@@ -41,6 +41,14 @@ export class KioskComponent implements OnDestroy {
   guestBusy = false;
   private guestRequest = 0;
   pinDialog = false;
+  private pinReturnTarget = '';
+
+  /** Fokussiert nach Abbruch die neu gerenderte Person oder den Warenkorb. */
+  restorePinFocus() {
+    if (!this.pinReturnTarget || this.pinDialog) return;
+    document.querySelector<HTMLElement>(this.pinReturnTarget)?.focus();
+    this.pinReturnTarget = '';
+  }
   enteredPin = '';
   pinError = '';
   pinBusy = false;
@@ -259,6 +267,7 @@ export class KioskComponent implements OnDestroy {
   promptPin(origin: 'selection' | 'order') {
     this.pinRequest++;
     this.access.lock();
+    this.pinReturnTarget = '';
     this.pinOrigin = origin;
     this.enteredPin = '';
     this.pinError = '';
@@ -277,7 +286,13 @@ export class KioskComponent implements OnDestroy {
     this.pinError = '';
     this.pinDialog = false;
     this.pinBusy = false;
-    if (this.pinOrigin === 'selection') this.finish();
+    if (this.pinOrigin === 'selection') {
+      this.pinReturnTarget = '[data-person="' + CSS.escape(this.person()?.id ?? '') + '"]';
+      this.finish();
+      this.intent.set('account');
+    } else {
+      this.pinReturnTarget = '[data-testid="open-person-account"]';
+    }
   }
   /**
    * Prüft die PIN-Eingabe und öffnet ausschließlich die noch aktuelle bestätigte Kontositzung.

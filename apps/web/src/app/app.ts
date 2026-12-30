@@ -12,10 +12,10 @@ import { AppStore } from './app-store.service';
   imports: [KioskComponent, AdminComponent, IconComponent, FormsModule, DialogModule],
   template: `
     @if(store.testEnvironment()){<div class="storage-warning" role="status">TESTUMGEBUNG · Keine echten Zahlungseingänge</div>}
-    @if (store.connectionError()) {
-      <div class="storage-warning" role="alert">
-        {{ store.connectionError() }}
-        <button class="button outline small" (click)="store.bootstrap()">Erneut verbinden</button>
+    @if (store.initialized() && store.connectionError() && !store.logoutPending()) {
+      <div class="connection-notice" role="alert">
+        <app-icon name="exclamation-triangle" /> {{ store.connectionError() }} Daten können veraltet sein.
+        <button class="button outline small" (click)="store.refresh()">Erneut verbinden</button>
       </div>
     }
     @if (store.logoutPending()) {
@@ -34,7 +34,16 @@ import { AppStore } from './app-store.service';
       <main class="kiosk-main">
         <section class="surface empty-state">
           <app-icon name="spinner pi-spin" />
-          <h1>Vereinsserver wird geladen …</h1>
+          <h1 role="status">Vereinsserver wird geladen …</h1>
+        </section>
+      </main>
+    } @else if (!store.initialized()) {
+      <main class="kiosk-main">
+        <section class="surface empty-state" role="alert">
+          <app-icon name="exclamation-triangle" />
+          <h1>Vereinsserver nicht erreichbar</h1>
+          <p>Die Daten konnten nicht geladen werden. Prüfe die Verbindung zum Vereinsnetz.</p>
+          <button class="button primary" (click)="start()">Erneut verbinden</button>
         </section>
       </main>
     } @else if (mode() === 'kiosk') {
@@ -147,15 +156,15 @@ export class AppComponent implements OnDestroy {
   /**
    * Initialisiert die zur Rolle und Sitzung passende Anzeige und beobachtet deren Änderungen.
    */
+  /** Lädt die Sitzung auch nach einem fehlgeschlagenen Erstabruf. */
+  async start() {
+    await this.store.bootstrap();
+    if (this.store.admin()) this.mode.set('admin');
+  }
+
+  /** Lädt die Sitzung und beobachtet ihre Gültigkeit. */
   constructor() {
-    void this.store.bootstrap().then(
-      /**
-       * Öffnet nach dem Start die Verwaltung nur bei bereits bestätigter Sitzung.
-       */
-      () => {
-        if (this.store.admin()) this.mode.set('admin');
-      },
-    );
+    void this.start();
     effect(
       /**
        * Kehrt nach Verlust der Verwaltungssitzung zur Selbstbedienung zurück.
