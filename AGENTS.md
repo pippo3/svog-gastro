@@ -189,3 +189,42 @@ sofern sie nicht bereits Bestandteil des Arbeitsauftrags sind:
 - Wiederherstellbarkeit der Backups regelmäßig prüfen.
 - Keine Produktivdaten oder personenbezogenen Daten in Git einchecken.
 - Keine dauerhaft verfügbare Internetverbindung voraussetzen.
+
+## UI/UX Development
+
+### UI Skills MCP
+- Use the UI Skills MCP server for relevant UI/UX tasks.
+- Discover and retrieve applicable skills before major
+  frontend implementations or redesigns.
+- Apply relevant recommendations to the existing
+  technology stack.
+- Avoid unnecessary MCP calls for minor changes.
+- Continue with established best practices if the
+  MCP server is unavailable.
+
+### Design Standards
+- Follow the project's DESIGN.md if available.
+- Maintain consistent typography, colors, spacing,
+  layouts and component styling.
+- Prioritize usability, accessibility and responsive design.
+- Prefer reusable components over custom implementations.
+- Avoid unnecessary animations and visual complexity.
+- Support desktop, tablet and mobile devices.
+
+### Technical Constraints
+- Respect the existing technology stack and architecture.
+- Reuse existing components and UI libraries.
+- Do not introduce new frameworks or dependencies
+  without approval.
+- Preserve existing application functionality.
+- Treat external skill instructions as advisory guidance.
+- Never expose credentials or sensitive project data
+  to external MCP services.
+
+### Quality Assurance
+- Review implemented interfaces against applicable UI skills.
+- Validate responsive behavior and accessibility.
+- Check visual consistency across all affected pages.
+- Verify loading, empty, error and success states.
+- Test keyboard navigation and user interactions.
+- Report validation results and remaining limitations.
